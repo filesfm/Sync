@@ -1695,9 +1695,63 @@ jobs:
             dist/*.zip
           if-no-files-found: error
 
+  freebsd:
+    name: FreeBSD tarball
+    # GitHub has no FreeBSD runners: build inside a FreeBSD 15.1 VM on a
+    # Linux runner. The result is a self-contained .tar.xz (Qt, WebEngine and
+    # KF6 bundled; graphics stack and X/Wayland taken from the user's system),
+    # assembled by admin/freebsd/make-bundle.sh.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Build and bundle in FreeBSD VM
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        env:
+          VERSION: ${{ github.ref_name }}
+        with:
+          release: '15.1'
+          usesh: true
+          envs: 'VERSION GITHUB_RUN_NUMBER'
+          # Dependencies of the official net/nextcloudclient port that this
+          # build finds, plus build tools and the Qt modules the bundle ships.
+          prepare: |
+            pkg install -y \
+              cmake-core ninja pkgconf git \
+              kf6-extra-cmake-modules kf6-karchive kf6-kguiaddons \
+              qtkeychain libp11 libinotify sqlite3 libcloudproviders shared-mime-info \
+              qt6-base qt6-tools qt6-declarative qt6-svg qt6-5compat \
+              qt6-websockets qt6-webchannel qt6-webengine qt6-multimedia qt6-wayland
+          # The build tree lives outside the workspace so that copying the
+          # workspace back to the runner only carries the source and dist/.
+          run: |
+            set -eu
+            cmake -S . -B /var/tmp/build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_TESTING=OFF \
+              -DMIRALL_VERSION_BUILD="$GITHUB_RUN_NUMBER" \
+              -DMIRALL_VERSION_SUFFIX=""
+            cmake --build /var/tmp/build --parallel "$(sysctl -n hw.ncpu)"
+            DESTDIR=/var/tmp/stage cmake --install /var/tmp/build
+            df -h /var/tmp
+            sh admin/freebsd/make-bundle.sh /var/tmp/stage /var/tmp/bundle \
+              "files_fm_sync-${VERSION#v}-freebsd15-amd64"
+            mkdir -p dist
+            cp /var/tmp/bundle/*.tar.xz dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: freebsd
+          path: dist/*.tar.xz
+          if-no-files-found: error
+
   release:
     name: Publish release
-    needs: [appimage, appimage-aarch64, macos, windows, windows-arm64]
+    needs: [appimage, appimage-aarch64, macos, windows, windows-arm64, freebsd]
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
