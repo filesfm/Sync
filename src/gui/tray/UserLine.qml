@@ -135,59 +135,73 @@ AbstractButton {
             Accessible.name: qsTr("Account actions")
             Accessible.onPressAction: userMoreButtonMouseArea.clicked()
 
-            onClicked: userMoreButtonMenu.visible ? userMoreButtonMenu.close() : userMoreButtonMenu.popup()
+            onClicked: {
+                if (userMoreButtonMenu.visible) {
+                    userMoreButtonMenu.close()
+                } else {
+                    const pos = userMoreButton.mapToItem(Overlay.overlay, userMoreButton.width, 0)
+                    userMoreButtonMenu.x = pos.x
+                    userMoreButtonMenu.y = pos.y
+                    userMoreButtonMenu.open()
+                }
+            }
 
             icon.source: "image://svgimage-custom-color/more.svg/" + palette.windowText
 
-            AutoSizingMenu {
+            Popup {
                 id: userMoreButtonMenu
-                closePolicy: Menu.CloseOnPressOutsideParent | Menu.CloseOnEscape
+                parent: Overlay.overlay
+                padding: 1
+                closePolicy: Popup.CloseOnPressOutsideParent | Popup.CloseOnEscape
 
-                MenuItem {
-                    visible: model.isConnected && model.serverHasUserStatus
-                    height: visible ? implicitHeight : 0
-                    text: qsTr("Set status")
-                    font.pixelSize: Style.topLinePixelSize
-                    hoverEnabled: true
-                    onClicked: showUserStatusSelector(index)
-               }
+                contentItem: ColumnLayout {
+                    spacing: 0
 
-                MenuItem {
-                    text: model.isConnected ? qsTr("Log out") : qsTr("Log in")
-                    font.pixelSize: Style.topLinePixelSize
-                    hoverEnabled: true
-                    onClicked: {
-                        model.isConnected ? UserModel.logout(index) : UserModel.login(index)
-                        accountMenu.close()
-                    }
-
-                    Accessible.role: Accessible.Button
-                    Accessible.name: model.isConnected ? qsTr("Log out") : qsTr("Log in")
-
-                    onPressed: {
-                        if (model.isConnected) {
-                            UserModel.logout(index)
-                        } else {
-                            UserModel.login(index)
+                    ItemDelegate {
+                        visible: model.isConnected && model.serverHasUserStatus
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: visible ? implicitHeight : 0
+                        text: qsTr("Set status")
+                        font.pixelSize: Style.topLinePixelSize
+                        hoverEnabled: true
+                        onClicked: {
+                            showUserStatusSelector(index)
+                            userMoreButtonMenu.close()
                         }
-                        accountMenu.close()
-                    }
-               }
+                   }
 
-                MenuItem {
-                    id: removeAccountButton
-                    text: qsTr("Remove account")
-                    font.pixelSize: Style.topLinePixelSize
-                    hoverEnabled: true
-                    onClicked: {
-                        UserModel.removeAccount(index)
-                        accountMenu.close()
-                    }
+                    ItemDelegate {
+                        Layout.fillWidth: true
+                        text: model.isConnected ? qsTr("Log out") : qsTr("Log in")
+                        font.pixelSize: Style.topLinePixelSize
+                        hoverEnabled: true
+                        onClicked: {
+                            model.isConnected ? UserModel.logout(index) : UserModel.login(index)
+                            accountMenu.close()
+                            userMoreButtonMenu.close()
+                        }
 
-                    Accessible.role: Accessible.Button
-                    Accessible.name: text
-                    Accessible.onPressAction: removeAccountButton.clicked()
-               }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: model.isConnected ? qsTr("Log out") : qsTr("Log in")
+                   }
+
+                    ItemDelegate {
+                        id: removeAccountButton
+                        Layout.fillWidth: true
+                        text: qsTr("Remove account")
+                        font.pixelSize: Style.topLinePixelSize
+                        hoverEnabled: true
+                        onClicked: {
+                            UserModel.removeAccount(index)
+                            accountMenu.close()
+                            userMoreButtonMenu.close()
+                        }
+
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        Accessible.onPressAction: removeAccountButton.clicked()
+                   }
+                }
             }
         }
     }
