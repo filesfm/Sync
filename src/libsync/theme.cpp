@@ -1050,6 +1050,10 @@ QPixmap Theme::createColorAwarePixmap(const QString &name)
 
 bool Theme::showVirtualFilesOption() const
 {
+#ifdef Q_OS_FREEBSD
+    // No virtual files on FreeBSD: hide every control that would enable them.
+    return false;
+#endif
     const auto vfsMode = bestAvailableVfsMode();
     return ConfigFile().showExperimentalOptions() || vfsMode == Vfs::WindowsCfApi || vfsMode == Vfs::OpenVFS;
 }
