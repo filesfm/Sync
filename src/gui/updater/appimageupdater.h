@@ -18,10 +18,19 @@
 #include "updater/ocupdater.h"
 
 #include <QScopedPointer>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 
 namespace OCC {
 
+/**
+ * Self-updater for the self-contained Linux AppImage and FreeBSD tarball.
+ *
+ * Linux: downloads the new AppImage next to the running one; on restart the
+ * new AppImage is started with --update and removes the old one.
+ * FreeBSD: downloads the new .tar.xz next to the bundle directory and unpacks
+ * it into <bundle>.new/; on restart the bundle's launcher swaps it in.
+ */
 class AppImageUpdater : public OCUpdater
 {
     Q_OBJECT
@@ -38,10 +47,19 @@ private:
     void showNoUrlDialog(const UpdateInfo &info);
     void showUpdateErrorDialog(const QString &targetVersion);
     void wipeUpdateData();
+    void markUpdateReady();
+#ifdef Q_OS_FREEBSD
+    void unpackTarball();
+    [[nodiscard]] static QString stagedBundlePath();
+#endif
 
-    [[nodiscard]] static QString runningAppImagePath();
+    /// The running AppImage file (Linux) or bundle directory (FreeBSD).
+    [[nodiscard]] static QString runningPackagePath();
 
     QScopedPointer<QTemporaryFile> _file;
+#ifdef Q_OS_FREEBSD
+    QScopedPointer<QTemporaryDir> _unpackDir;
+#endif
     QString _targetFile;
 };
 

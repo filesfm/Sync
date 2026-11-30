@@ -1715,7 +1715,7 @@ jobs:
         with:
           release: '15.1'
           usesh: true
-          envs: 'VERSION GITHUB_RUN_NUMBER'
+          envs: 'VERSION GITHUB_RUN_NUMBER UPDATE_URL'
           # Dependencies of the official net/nextcloudclient port that this
           # build finds, plus build tools and the Qt modules the bundle ships.
           prepare: |
@@ -1732,6 +1732,9 @@ jobs:
             cmake -S . -B /var/tmp/build -G Ninja \
               -DCMAKE_BUILD_TYPE=Release \
               -DBUILD_TESTING=OFF \
+              -DBUILD_UPDATER=ON \
+              -DBUILD_APPIMAGE_UPDATER=ON \
+              -DAPPLICATION_UPDATE_URL="$UPDATE_URL" \
               -DMIRALL_VERSION_BUILD="$GITHUB_RUN_NUMBER" \
               -DMIRALL_VERSION_SUFFIX=""
             cmake --build /var/tmp/build --parallel "$(sysctl -n hw.ncpu)"

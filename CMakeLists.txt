@@ -151,7 +151,7 @@ if(APPLE AND BUILD_OWNCLOUD_OSX_BUNDLE)
     add_definitions(-DBUILD_OWNCLOUD_OSX_BUNDLE)
 endif()
 
-option(BUILD_APPIMAGE_UPDATER "Enable the in-app self-updater for AppImage builds" OFF)
+option(BUILD_APPIMAGE_UPDATER "Enable the in-app self-updater for AppImage and FreeBSD tarball builds" OFF)
 if(BUILD_APPIMAGE_UPDATER)
     add_definitions(-DBUILD_APPIMAGE_UPDATER)
 endif()

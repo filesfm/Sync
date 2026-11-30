@@ -20,6 +20,7 @@
 
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -27,6 +28,7 @@
 #include <QLabel>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSettings>
@@ -48,10 +50,23 @@ AppImageUpdater::AppImageUpdater(const QUrl &url)
 {
 }
 
-QString AppImageUpdater::runningAppImagePath()
+QString AppImageUpdater::runningPackagePath()
 {
+#ifdef Q_OS_FREEBSD
+    // Set by the bundle's launcher (admin/freebsd/launcher.c).
+    return QString::fromLocal8Bit(qgetenv("FILES_FM_SYNC_BUNDLE"));
+#else
     return QString::fromLocal8Bit(qgetenv("APPIMAGE"));
+#endif
 }
+
+#ifdef Q_OS_FREEBSD
+QString AppImageUpdater::stagedBundlePath()
+{
+    // The launcher looks for exactly this name; see admin/freebsd/launcher.c.
+    return runningPackagePath() + QLatin1String(".new");
+}
+#endif
 
 void AppImageUpdater::versionInfoArrived(const UpdateInfo &info)
 {
@@ -62,9 +77,9 @@ void AppImageUpdater::versionInfoArrived(const UpdateInfo &info)
                        << "Web url:" << info.web()
                        << "Download url:" << info.downloadUrl();
 
-    const auto appImagePath = runningAppImagePath();
+    const auto appImagePath = runningPackagePath();
     if (appImagePath.isEmpty()) {
-        qCWarning(lcUpdater) << "APPIMAGE is not set, skipping AppImage update";
+        qCWarning(lcUpdater) << "Not running from an AppImage or bundle, skipping self-update";
         setDownloadState(UpToDate);
         return;
     }
@@ -94,12 +109,30 @@ void AppImageUpdater::versionInfoArrived(const UpdateInfo &info)
     }
 
     const QFileInfo appImageInfo(appImagePath);
+#ifdef Q_OS_FREEBSD
+    if (!QFileInfo(appImageInfo.absolutePath()).isWritable()) {
+        qCWarning(lcUpdater) << "Bundle location is not writable, can only notify about the update";
+        showNoUrlDialog(info);
+        return;
+    }
+    _targetFile = appImageInfo.absolutePath() + QLatin1String("/files_fm_sync-") + info.version() + QLatin1String("-freebsd.tar.xz");
+
+    if (QFile::exists(_targetFile)) {
+        if (QFile::exists(stagedBundlePath() + QLatin1String("/.complete"))) {
+            setDownloadState(DownloadComplete);
+        } else {
+            unpackTarball();
+        }
+        return;
+    }
+#else
     _targetFile = appImageInfo.absolutePath() + QLatin1String("/files_fm_sync-") + info.version() + QLatin1String(".AppImage");
 
     if (QFile::exists(_targetFile)) {
         setDownloadState(DownloadComplete);
         return;
     }
+#endif
 
     auto request = QNetworkRequest(QUrl(url));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
@@ -165,6 +198,14 @@ void AppImageUpdater::slotDownloadFinished()
         return;
     }
 
+#ifdef Q_OS_FREEBSD
+    if (downloaded.read(6) != QByteArrayLiteral("\xfd""7zXZ\x00")) {
+        downloaded.close();
+        fail(QStringLiteral("not an xz archive"));
+        return;
+    }
+    downloaded.close();
+#else
     if (downloaded.read(4) != QByteArrayLiteral("\x7f""ELF")) {
         downloaded.close();
         fail(QStringLiteral("not an ELF binary"));
@@ -176,6 +217,7 @@ void AppImageUpdater::slotDownloadFinished()
         fail(QStringLiteral("could not make the downloaded file executable"));
         return;
     }
+#endif
 
     _file->setAutoRemove(false);
     if (!_file->rename(_targetFile)) {
@@ -185,6 +227,15 @@ void AppImageUpdater::slotDownloadFinished()
         return;
     }
 
+#ifdef Q_OS_FREEBSD
+    unpackTarball();
+#else
+    markUpdateReady();
+#endif
+}
+
+void AppImageUpdater::markUpdateReady()
+{
     ConfigFile cfg;
     QSettings settings(cfg.configFile(), QSettings::IniFormat);
 
@@ -193,12 +244,80 @@ void AppImageUpdater::slotDownloadFinished()
         oldTargetFile.remove();
     }
 
-    qCInfo(lcUpdater) << "Downloaded and verified AppImage update to" << _targetFile;
+    qCInfo(lcUpdater) << "Downloaded and verified update to" << _targetFile;
     settings.setValue(updateTargetVersionC, updateInfo().version());
     settings.setValue(updateTargetVersionStringC, updateInfo().versionString());
     settings.setValue(updateAvailableC, _targetFile);
     setDownloadState(DownloadComplete);
 }
+
+#ifdef Q_OS_FREEBSD
+void AppImageUpdater::unpackTarball()
+{
+    // Unpack next to the bundle (same filesystem, so the final rename is
+    // atomic) into a scratch directory, and only rename it to <bundle>.new
+    // once it is complete and looks like a bundle.
+    const auto parentDir = QFileInfo(runningPackagePath()).absolutePath();
+    _unpackDir.reset(new QTemporaryDir(parentDir + QLatin1String("/.files_fm_sync-unpack.XXXXXX")));
+    if (!_unpackDir->isValid()) {
+        qCWarning(lcUpdater) << "Could not create a directory to unpack the update:" << _unpackDir->errorString();
+        setDownloadState(DownloadFailed);
+        return;
+    }
+
+    auto *tar = new QProcess(this);
+    tar->setProgram(QStringLiteral("/usr/bin/tar"));
+    tar->setArguments({QStringLiteral("-xJf"), _targetFile, QStringLiteral("-C"), _unpackDir->path()});
+    connect(tar, &QProcess::finished, this, [this, tar](int exitCode, QProcess::ExitStatus exitStatus) {
+        tar->deleteLater();
+
+        const auto fail = [this](const QString &reason) {
+            qCWarning(lcUpdater) << "Rejecting downloaded FreeBSD update:" << reason;
+            QFile::remove(_targetFile);
+            _unpackDir.reset();
+            setDownloadState(DownloadFailed);
+        };
+
+        if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+            fail(QStringLiteral("tar failed: ") + QString::fromLocal8Bit(tar->readAllStandardError()));
+            return;
+        }
+
+        // The archive holds one top-level directory: files_fm_sync-<ver>-freebsd<abi>-<arch>.
+        const auto entries = QDir(_unpackDir->path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+        if (entries.size() != 1) {
+            fail(QStringLiteral("unexpected archive layout"));
+            return;
+        }
+        const auto unpacked = _unpackDir->path() + QLatin1Char('/') + entries.first();
+        if (!QFileInfo(unpacked + QLatin1String("/files_fm_sync")).isExecutable()
+            || !QFileInfo(unpacked + QLatin1String("/bin/files_fm_sync")).isExecutable()) {
+            fail(QStringLiteral("archive is not a Files.fm Sync bundle"));
+            return;
+        }
+
+        const auto staged = stagedBundlePath();
+        QDir(staged).removeRecursively();
+        if (!QDir().rename(unpacked, staged)) {
+            fail(QStringLiteral("could not move the unpacked update to ") + staged);
+            return;
+        }
+        _unpackDir.reset();
+
+        // Written last: the launcher only swaps in a bundle that has it.
+        QFile marker(staged + QLatin1String("/.complete"));
+        if (!marker.open(QIODevice::WriteOnly)) {
+            QDir(staged).removeRecursively();
+            fail(QStringLiteral("could not mark the update complete"));
+            return;
+        }
+        marker.close();
+
+        markUpdateReady();
+    });
+    tar->start();
+}
+#endif
 
 void AppImageUpdater::wipeUpdateData()
 {
@@ -208,6 +327,11 @@ void AppImageUpdater::wipeUpdateData()
     if (!updateFileName.isEmpty()) {
         QFile::remove(updateFileName);
     }
+#ifdef Q_OS_FREEBSD
+    if (!runningPackagePath().isEmpty()) {
+        QDir(stagedBundlePath()).removeRecursively();
+    }
+#endif
     settings.remove(updateAvailableC);
     settings.remove(updateTargetVersionC);
     settings.remove(updateTargetVersionStringC);
@@ -227,12 +351,14 @@ bool AppImageUpdater::handleStartup()
     const auto updateFileName = settings.value(updateAvailableC).toString();
     if (!updateFileName.isEmpty() && QFile::exists(updateFileName)) {
         qCInfo(lcUpdater) << "An updater file is available";
+        if (updateSucceeded()) {
+            // Already running the target version, whether through our own
+            // restart or because the user installed it by hand.
+            qCInfo(lcUpdater) << "Already updated to" << settings.value(updateTargetVersionC).toString();
+            wipeUpdateData();
+            return false;
+        }
         if (settings.value(autoUpdateAttemptedC, false).toBool()) {
-            if (updateSucceeded()) {
-                qCInfo(lcUpdater) << "The requested update attempt has succeeded" << Helper::currentVersionToInt();
-                wipeUpdateData();
-                return false;
-            }
             qCInfo(lcUpdater) << "The requested update attempt has failed" << settings.value(updateTargetVersionC).toString();
             showUpdateErrorDialog(settings.value(updateTargetVersionStringC).toString());
             return false;

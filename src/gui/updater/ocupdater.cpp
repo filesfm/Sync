@@ -213,6 +213,14 @@ void OCUpdater::slotStartInstaller()
                 QString::number(QCoreApplication::applicationPid()),
                 QString::fromLocal8Bit(appImagePath) });
         }
+    } else if (updateFile.endsWith(".tar.xz", Qt::CaseInsensitive)) {
+        // FreeBSD bundle: the update is already unpacked into <bundle>.new;
+        // the launcher waits for us to exit, swaps it in and starts it.
+        const auto bundlePath = qEnvironmentVariable("FILES_FM_SYNC_BUNDLE");
+        if (!bundlePath.isEmpty()) {
+            QProcess::startDetached(bundlePath + QStringLiteral("/files_fm_sync"), QStringList{ "--update",
+                QString::number(QCoreApplication::applicationPid()) });
+        }
     } else if(updateFile.endsWith(".exe")) {
         QProcess::startDetached(updateFile, QStringList() << "/S"
                                                           << "/launch");
