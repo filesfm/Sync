@@ -65,6 +65,9 @@ private slots:
     void slotToggleAutoUpdateCheck();
 #endif
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
     void customizeStyle();
 

@@ -240,7 +240,11 @@ GeneralSettings::GeneralSettings(QWidget *parent)
     _ui->infoAndUpdatesLabel->setOpenExternalLinks(true);
 
     // About legal notice
-    connect(_ui->legalNoticeButton, &QPushButton::clicked, this, &GeneralSettings::slotShowLegalNotice);
+    _ui->aboutAndUpdatesGroupBoxTitleLabel->setCursor(Qt::PointingHandCursor);
+    _ui->aboutAndUpdatesGroupBoxTitleLabel->installEventFilter(this);
+    _ui->legalNoticeHintIcon->setPixmap(Theme::createColorAwareIcon(QStringLiteral(":/client/theme/black/state-question.svg")).pixmap(14, 14));
+    _ui->legalNoticeHintIcon->setCursor(Qt::PointingHandCursor);
+    _ui->legalNoticeHintIcon->installEventFilter(this);
 
     loadMiscSettings();
 
@@ -555,6 +559,16 @@ void GeneralSettings::slotShowLegalNotice()
     auto notice = new LegalNotice();
     notice->exec();
     delete notice;
+}
+
+bool GeneralSettings::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((watched == _ui->aboutAndUpdatesGroupBoxTitleLabel || watched == _ui->legalNoticeHintIcon)
+        && event->type() == QEvent::MouseButtonRelease) {
+        slotShowLegalNotice();
+        return true;
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void GeneralSettings::slotStyleChanged()
