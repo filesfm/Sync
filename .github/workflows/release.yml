@@ -737,8 +737,8 @@ jobs:
           ./admin/osx/sign_app.sh "$INSTALL_PREFIX/Files.fm Sync 2027.app" \
             "$APP_SIGN_IDENTITY" "${TEAM_IDENTIFIER_PREFIX%.}"
 
-      # Temporarily disabled -- re-enable by dropping this `if:` together with
-      # the one on "Sign dmg for Sparkle" below.
+      # Temporarily disabled -- re-enable by dropping this `if:`; "Sign pkg and
+      # dmg for Sparkle" below then signs the dmg too.
       - name: Build disk image
         if: false
         env:
@@ -802,17 +802,16 @@ jobs:
 
           rm -f "$KEY_PATH"
 
-      # Sparkle update signature for the final (notarized + stapled -- stapling
-      # changes the bytes) dmg, published next to it as
-      # files_fm_sync-<version>.dmg.sparkle.json for the update server to copy
-      # into its appcast <enclosure>.
+      # Sparkle update signature for each final (notarized + stapled -- stapling
+      # changes the bytes) pkg and dmg, published next to it as
+      # files_fm_sync-<version>.pkg.sparkle.json / .dmg.sparkle.json for the
+      # update server to copy into its appcast <enclosure>. The dmg is only
+      # signed when "Build disk image" above is enabled and produced one.
       #
       # Requires the repo secret SPARKLE_ED_PRIVATE_KEY: the base64 Ed25519
       # private key (32-byte seed, or the 64-byte libsodium form) matching
       # SUPublicEDKey in cmake/modules/MacOSXBundleInfo.plist.in.
-      # Temporarily disabled, paired with "Build disk image" above.
-      - name: Sign dmg for Sparkle
-        if: false
+      - name: Sign pkg and dmg for Sparkle
         env:
           VERSION: ${{ github.ref_name }}
           SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
@@ -823,7 +822,6 @@ jobs:
           fi
           OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
           SHORT="${VERSION#v}"
-          DMG="$INSTALL_PREFIX/files_fm_sync-$SHORT.dmg"
           APP="$INSTALL_PREFIX/Files.fm Sync 2027.app"
           KEY_PEM="$RUNNER_TEMP/sparkle_ed.pem"
           trap 'rm -f "$KEY_PEM" "$RUNNER_TEMP/sparkle.sig"' EXIT
@@ -842,11 +840,24 @@ jobs:
             exit 1
           fi
 
-          "$OPENSSL" pkeyutl -sign -inkey "$KEY_PEM" -rawin -in "$DMG" -out "$RUNNER_TEMP/sparkle.sig"
-          SIGNATURE="$(base64 < "$RUNNER_TEMP/sparkle.sig" | tr -d '\n')"
+          PKG="$INSTALL_PREFIX/files_fm_sync-$SHORT.pkg"
+          DMG="$INSTALL_PREFIX/files_fm_sync-$SHORT.dmg"
+          if [ ! -f "$PKG" ]; then
+            echo "::error::$PKG not found"
+            exit 1
+          fi
 
-          printf '{\n  "edSignature": "%s"\n}\n' "$SIGNATURE" > "$DMG.sparkle.json"
-          cat "$DMG.sparkle.json"
+          for FILE in "$PKG" "$DMG"; do
+            [ -f "$FILE" ] || continue
+            "$OPENSSL" pkeyutl -sign -inkey "$KEY_PEM" -rawin -in "$FILE" -out "$RUNNER_TEMP/sparkle.sig"
+
+            # Self-check: the signature must verify against the app's public key.
+            "$OPENSSL" pkeyutl -verify -inkey "$KEY_PEM" -rawin -in "$FILE" -sigfile "$RUNNER_TEMP/sparkle.sig"
+
+            SIGNATURE="$(base64 < "$RUNNER_TEMP/sparkle.sig" | tr -d '\n')"
+            printf '{\n  "edSignature": "%s"\n}\n' "$SIGNATURE" > "$FILE.sparkle.json"
+            cat "$FILE.sparkle.json"
+          done
 
       - name: Remove signing keychain
         if: always()
@@ -859,6 +870,7 @@ jobs:
           path: |
             ${{ runner.temp }}/mac-install/*.pkg
             ${{ runner.temp }}/mac-install/*.dmg
+            ${{ runner.temp }}/mac-install/*.pkg.sparkle.json
             ${{ runner.temp }}/mac-install/*.dmg.sparkle.json
           if-no-files-found: error
 
