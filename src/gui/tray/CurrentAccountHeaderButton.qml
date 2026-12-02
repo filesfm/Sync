@@ -74,6 +74,14 @@ Button {
             implicitWidth: 220
         }
 
+        // The macOS style uses large negative insets to leave room for its own shadow.
+        // Our custom background has no shadow, so on macOS the insets only add empty borders.
+        readonly property bool isMacOS: Qt.platform.os === "osx"
+        Binding { target: accountMenu; property: "leftInset"; value: 0; when: accountMenu.isMacOS }
+        Binding { target: accountMenu; property: "rightInset"; value: 0; when: accountMenu.isMacOS }
+        Binding { target: accountMenu; property: "topInset"; value: 0; when: accountMenu.isMacOS }
+        Binding { target: accountMenu; property: "bottomInset"; value: 0; when: accountMenu.isMacOS }
+
         onClosed: {
             // HACK: reload account Instantiator immediately by restting it - could be done better I guess
             // see also onVisibleChanged above
@@ -118,6 +126,8 @@ Button {
             leftPadding: 14
             rightPadding: 18
 
+            // The macOS style has no spacing between the icon and the label
+            Binding { target: addAccountButton; property: "spacing"; value: Style.userLineSpacing; when: accountMenu.isMacOS }
         }
 
         MenuSeparator {}
