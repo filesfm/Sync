@@ -1,15 +1,9 @@
 #include "webflowcredentialsdialog.h"
 
-#include "config.h"
-
 #include "theme.h"
 #include "application.h"
 #include "owncloudgui.h"
 #include "wizard/owncloudwizardcommon.h"
-
-#ifdef WITH_WEBENGINE
-#include "wizard/webview.h"
-#endif // WITH_WEBENGINE
 
 #include "wizard/flow2authwidget.h"
 
@@ -18,9 +12,8 @@
 
 namespace OCC {
 
-WebFlowCredentialsDialog::WebFlowCredentialsDialog(Account *account, bool useFlow2, QWidget *parent)
+WebFlowCredentialsDialog::WebFlowCredentialsDialog(Account *account, QWidget *parent)
     : QDialog(parent)
-    , _useFlow2(useFlow2)
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 
@@ -39,27 +32,18 @@ WebFlowCredentialsDialog::WebFlowCredentialsDialog(Account *account, bool useFlo
     _infoLabel->setAlignment(Qt::AlignCenter);
     _containerLayout->addWidget(_infoLabel);
 
-    if (_useFlow2) {
-        _flow2AuthWidget = new Flow2AuthWidget();
-        _containerLayout->addWidget(_flow2AuthWidget);
+    _flow2AuthWidget = new Flow2AuthWidget();
+    _containerLayout->addWidget(_flow2AuthWidget);
 
-        connect(_flow2AuthWidget, &Flow2AuthWidget::authResult, this, &WebFlowCredentialsDialog::slotFlow2AuthResult);
+    connect(_flow2AuthWidget, &Flow2AuthWidget::authResult, this, &WebFlowCredentialsDialog::slotFlow2AuthResult);
 
-        // Connect styleChanged events to our widgets, so they can adapt (Dark-/Light-Mode switching)
-        connect(this, &WebFlowCredentialsDialog::styleChanged, _flow2AuthWidget, &Flow2AuthWidget::slotStyleChanged);
+    // Connect styleChanged events to our widgets, so they can adapt (Dark-/Light-Mode switching)
+    connect(this, &WebFlowCredentialsDialog::styleChanged, _flow2AuthWidget, &Flow2AuthWidget::slotStyleChanged);
 
-        // allow Flow2 page to poll on window activation
-        connect(this, &WebFlowCredentialsDialog::onActivate, _flow2AuthWidget, &Flow2AuthWidget::slotPollNow);
+    // allow Flow2 page to poll on window activation
+    connect(this, &WebFlowCredentialsDialog::onActivate, _flow2AuthWidget, &Flow2AuthWidget::slotPollNow);
 
-        _flow2AuthWidget->startAuth(account);
-    } else {
-#ifdef WITH_WEBENGINE
-        _webView = new WebView();
-        _containerLayout->addWidget(_webView, 1);
-
-        connect(_webView, &WebView::urlCatched, this, &WebFlowCredentialsDialog::urlCatched);
-#endif // WITH_WEBENGINE
-    }
+    _flow2AuthWidget->startAuth(account);
 
     auto app = dynamic_cast<Application *>(qApp);
     connect(app, &Application::isShowingSettingsDialog, this, &WebFlowCredentialsDialog::slotShowSettingsDialog);
@@ -80,15 +64,6 @@ WebFlowCredentialsDialog::WebFlowCredentialsDialog(Account *account, bool useFlo
 void WebFlowCredentialsDialog::closeEvent(QCloseEvent* e) {
     Q_UNUSED(e)
 
-#ifdef WITH_WEBENGINE
-    if (_webView) {
-        // Force calling WebView::~WebView() earlier so that _profile and _page are
-        // deleted in the correct order.
-        _webView->deleteLater();
-        _webView = nullptr;
-    }
-#endif // WITH_WEBENGINE
-
     if (_flow2AuthWidget) {
         _flow2AuthWidget->resetAuth();
         _flow2AuthWidget->deleteLater();
@@ -96,16 +71,6 @@ void WebFlowCredentialsDialog::closeEvent(QCloseEvent* e) {
     }
 
     emit onClose();
-}
-
-void WebFlowCredentialsDialog::setUrl(const QUrl &url)
-{
-#ifdef WITH_WEBENGINE
-    if (_webView)
-        _webView->setUrl(url);
-#else // WITH_WEBENGINE
-    Q_UNUSED(url);
-#endif // WITH_WEBENGINE
 }
 
 void WebFlowCredentialsDialog::setInfo(const QString &msg) {
@@ -116,7 +81,7 @@ void WebFlowCredentialsDialog::setError(const QString &error) {
     // bring window to top
     slotShowSettingsDialog();
 
-    if (_useFlow2 && _flow2AuthWidget) {
+    if (_flow2AuthWidget) {
         _flow2AuthWidget->setError(error);
         return;
     }

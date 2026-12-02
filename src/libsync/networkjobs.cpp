@@ -1235,14 +1235,7 @@ void DetermineAuthTypeJob::checkAllDone()
 
     auto result = _resultPropfind;
 
-#ifdef WITH_WEBENGINE
-    // WebViewFlow > Basic
-    if (_account->serverVersionInt() >= Account::makeServerVersion(12, 0, 0)) {
-        result = WebViewFlow;
-    }
-#endif // WITH_WEBENGINE
-
-    // LoginFlowV2 > WebViewFlow > Basic
+    // LoginFlowV2 > Basic
     if (_account->serverVersionInt() >= Account::makeServerVersion(10, 0, 0)) {
         result = LoginFlowV2;
     }

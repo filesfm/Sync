@@ -40,7 +40,6 @@ set(client_UI_SRCS
     wizard/owncloudhttpcredspage.ui
     wizard/owncloudsetupnocredspage.ui
     wizard/termsofservicecheckwidget.ui
-    wizard/webview.ui
     wizard/welcomepage.ui
 )
 
@@ -248,15 +247,6 @@ set(client_SRCS
     wizard/linklabel.h
     wizard/linklabel.cpp
     )
-
-if (WITH_WEBENGINE)
-  list(APPEND client_SRCS
-    wizard/webviewpage.h
-    wizard/webviewpage.cpp
-    wizard/webview.h
-    wizard/webview.cpp
-  )
-endif()
 
 IF(BUILD_UPDATER)
     set(updater_SRCS
@@ -601,10 +591,6 @@ set_property(SOURCE
 foreach(FILE IN LISTS client_UI_SRCS)
 	set_property(SOURCE ${FILE} PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 endforeach()
-
-if(WITH_WEBENGINE)
-    target_link_libraries(nextcloudCore PUBLIC Qt::WebEngineWidgets Qt::WebEngineCore)
-endif()
 
 set_target_properties(nextcloudCore
   PROPERTIES

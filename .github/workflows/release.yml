@@ -69,7 +69,7 @@ jobs:
       - name: Install Qt via aqtinstall
         run: |
           python3.11 -m aqt install-qt linux desktop 6.8.3 linux_gcc_64 \
-            -m qt5compat qtwebsockets qtshadertools qtwebengine qtwebchannel qtpositioning \
+            -m qt5compat qtwebsockets qtshadertools \
             -O /opt/qt
           echo "$QT_ROOT_DIR/bin" >> "$GITHUB_PATH"
 
@@ -323,8 +323,8 @@ jobs:
       # Host side: cross compiler, build tools, qemu, and the x86_64 runtime
       # libraries the host Qt's tools (qmlcachegen, qsb, lrelease, ...) link
       # against. Target side: every aarch64 library the project, KArchive,
-      # qtkeychain and Qt (incl. WebEngine) link against, so linuxdeploy can
-      # find and bundle them.
+      # qtkeychain and Qt link against, so linuxdeploy can find and bundle
+      # them.
       - name: Install build dependencies (host and arm64)
         run: |
           apt-get install -y --no-install-recommends \
@@ -344,13 +344,6 @@ jobs:
             libfontconfig1:arm64 libfreetype6:arm64 libnss3:arm64 libasound2t64:arm64 \
             libdrm2:arm64 libgbm1:arm64 libxcomposite1:arm64 libxdamage1:arm64 libxrandr2:arm64 \
             libxtst6:arm64 libxshmfence1:arm64
-          # Qt's linux_gcc_arm64 WebEngine is built on Ubuntu 24.04 against
-          # these system libraries (use_system_*), so they are needed both to
-          # link files_fm_sync and for linuxdeploy to bundle them.
-          apt-get install -y --no-install-recommends \
-            libxfixes3:arm64 libevent-2.1-7t64:arm64 liblcms2-2:arm64 libminizip1t64:arm64 \
-            libopus0:arm64 libsnappy1v5:arm64 libtiff6:arm64 libwebp7:arm64 libwebpdemux2:arm64 \
-            libwebpmux3:arm64 libxslt1.1:arm64
           # Needed by Qt plugins linuxdeploy-plugin-qt deploys: libqxcb
           # (libICE/libSM) and the CUPS print-support plugin.
           apt-get install -y --no-install-recommends \
@@ -379,10 +372,10 @@ jobs:
       - name: Install Qt (host x86_64 and target arm64) via aqtinstall
         run: |
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
-            -m qtshadertools qtwebengine qtwebchannel qtpositioning \
+            -m qtshadertools \
             -O "$QT_HOST_PREFIX"
           aqt install-qt linux_arm64 desktop "$QT_VERSION" linux_gcc_arm64 \
-            -m qt5compat qtwebsockets qtshadertools qtwebengine qtwebchannel qtpositioning \
+            -m qt5compat qtwebsockets qtshadertools \
             -O "$QT_TARGET_PREFIX"
 
           host_root="$(dirname "$(dirname "$(dirname "$(dirname "$(find "$QT_HOST_PREFIX/$QT_VERSION" -path '*/lib/cmake/Qt6/Qt6Config.cmake' | head -n1)")")")")"
@@ -650,7 +643,7 @@ jobs:
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
         with:
           version: '6.12.0'
-          modules: 'qt5compat qtwebsockets qtshadertools qtwebengine qtwebchannel qtpositioning'
+          modules: 'qt5compat qtwebsockets qtshadertools'
           cache: true
 
       # Matches the AppImage job's approach: build KDE's ECM from source
@@ -894,7 +887,7 @@ jobs:
         with:
           version: '6.10.3'
           arch: win64_msvc2022_64
-          modules: 'qt5compat qtwebsockets qtshadertools qtwebengine qtwebchannel qtpositioning'
+          modules: 'qt5compat qtwebsockets qtshadertools'
           cache: true
 
       - name: Install Ninja
@@ -1529,7 +1522,6 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release `
             -DBUILD_TESTING=OFF `
             -DBUILD_UPDATER=ON `
-            -DBUILD_WITH_WEBENGINE=OFF `
             -DWITH_CRASHREPORTER=OFF `
             -DMSI_TARGET_ARCH=arm64 `
             -DQT_HOST_PATH="$env:QT_HOST_ROOT" `
@@ -1710,8 +1702,8 @@ jobs:
   freebsd:
     name: FreeBSD tarball
     # GitHub has no FreeBSD runners: build inside a FreeBSD 15.1 VM on a
-    # Linux runner. The result is a self-contained .tar.xz (Qt, WebEngine and
-    # KF6 bundled; graphics stack and X/Wayland taken from the user's system),
+    # Linux runner. The result is a self-contained .tar.xz (Qt and KF6
+    # bundled; graphics stack and X/Wayland taken from the user's system),
     # assembled by admin/freebsd/make-bundle.sh.
     runs-on: ubuntu-latest
     steps:
@@ -1736,7 +1728,7 @@ jobs:
               kf6-extra-cmake-modules kf6-karchive kf6-kguiaddons \
               qtkeychain libp11 libinotify sqlite3 libcloudproviders shared-mime-info \
               qt6-base qt6-tools qt6-declarative qt6-svg qt6-5compat \
-              qt6-websockets qt6-webchannel qt6-webengine qt6-multimedia qt6-wayland
+              qt6-websockets qt6-multimedia qt6-wayland
           # The build tree lives outside the workspace so that copying the
           # workspace back to the runner only carries the source and dist/.
           run: |

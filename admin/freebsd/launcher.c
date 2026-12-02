@@ -77,7 +77,7 @@ static void apply_staged_update(const char *dir)
 int main(int argc, char *argv[])
 {
     char exe[PATH_MAX], real[PATH_MAX], dir[PATH_MAX], name[PATH_MAX];
-    char target[PATH_MAX], libs[PATH_MAX * 2], helper[PATH_MAX];
+    char target[PATH_MAX], libs[PATH_MAX * 2];
     const char *old;
 
     if (elf_aux_info(AT_EXECPATH, exe, sizeof(exe)) != 0 || realpath(exe, real) == NULL) {
@@ -108,10 +108,8 @@ int main(int argc, char *argv[])
         snprintf(libs, sizeof(libs), "%s/lib:%s", dir, old);
     else
         snprintf(libs, sizeof(libs), "%s/lib", dir);
-    snprintf(helper, sizeof(helper), "%s/libexec/QtWebEngineProcess", dir);
     snprintf(target, sizeof(target), "%s/bin/%s", dir, name);
     setenv("LD_LIBRARY_PATH", libs, 1);
-    setenv("QTWEBENGINEPROCESS_PATH", helper, 1);
     /* Tells the in-app updater where the bundle lives (like $APPIMAGE). */
     setenv("FILES_FM_SYNC_BUNDLE", dir, 1);
 

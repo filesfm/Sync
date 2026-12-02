@@ -18,9 +18,6 @@ BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qt5compat-devel
 BuildRequires:  qt6-qtwebsockets-devel
 BuildRequires:  qt6-qtshadertools-devel
-BuildRequires:  qt6-qtwebengine-devel
-BuildRequires:  qt6-qtwebchannel-devel
-BuildRequires:  qt6-qtpositioning-devel
 BuildRequires:  openssl-devel
 BuildRequires:  sqlite-devel
 BuildRequires:  libp11-devel

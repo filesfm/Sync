@@ -21,7 +21,7 @@ cp -a "$STAGE"/lib/libfiles_fm_sync* "$STAGE"/lib/files_fm_sync*.so "$B/lib/"
 cp "$STAGE"/etc/*/sync-exclude.lst "$B/bin/"
 cp -R "$STAGE/share/applications" "$STAGE/share/icons" "$STAGE/share/mime" "$B/share/"
 
-# --- 2. Qt plugins, QML modules, WebEngine ---------------------------------
+# --- 2. Qt plugins, QML modules --------------------------------------------
 for d in platforms platformthemes platforminputcontexts imageformats iconengines \
          tls sqldrivers networkinformation multimedia xcbglintegrations \
          wayland-shell-integration wayland-graphics-integration-client \
@@ -39,12 +39,8 @@ for m in QML QtQml QtQuick Qt5Compat QtMultimedia Qt/labs/folderlistmodel Qt/lab
     cp -R "$QT/qml/$m" "$B/qml/$m"
 done
 
-cp /usr/local/libexec/qt6/QtWebEngineProcess "$B/libexec/"
-cp -R /usr/local/share/qt6/resources "$B/resources"
-cp -R /usr/local/share/qt6/translations/qtwebengine_locales "$B/translations/"
-
-# Qt reads qt.conf from the executable's directory; both the app and the
-# WebEngine helper process need one so every path resolves inside the bundle.
+# Qt reads qt.conf from the executable's directory so every path resolves
+# inside the bundle.
 for d in bin libexec; do
     cat > "$B/$d/qt.conf" <<'EOF'
 [Paths]

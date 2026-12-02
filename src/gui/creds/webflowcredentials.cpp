@@ -6,9 +6,6 @@
 #include "account.h"
 #include "configfile.h"
 #include "theme.h"
-#ifdef WITH_WEBENGINE
-#include "wizard/webview.h"
-#endif // WITH_WEBENGINE
 #include "webflowcredentialsdialog.h"
 #include "networkjobs.h"
 
@@ -146,23 +143,8 @@ void WebFlowCredentials::askFromUser() {
     // Determine if the old flow has to be used (GS for now)
     // Do a DetermineAuthTypeJob to make sure that the server is still using Flow2
     auto job = new DetermineAuthTypeJob(_account->sharedFromThis(), this);
-    connect(job, &DetermineAuthTypeJob::authType, [this](DetermineAuthTypeJob::AuthType type) {
-    // LoginFlowV2 > WebViewFlow > Shib > Basic
-#ifdef WITH_WEBENGINE
-        bool useFlow2 = (type != DetermineAuthTypeJob::WebViewFlow);
-#else // WITH_WEBENGINE
-        Q_UNUSED(type)
-        bool useFlow2 = true;
-#endif // WITH_WEBENGINE
-
-        _askDialog = new WebFlowCredentialsDialog(_account, useFlow2);
-
-        if (!useFlow2) {
-            QUrl url = _account->url();
-            QString path = url.path() + "/index.php/login/flow";
-            url.setPath(path);
-            _askDialog->setUrl(url);
-        }
+    connect(job, &DetermineAuthTypeJob::authType, [this](DetermineAuthTypeJob::AuthType /*type*/) {
+        _askDialog = new WebFlowCredentialsDialog(_account);
 
         QString msg = tr("You have been logged out of your account %1 at %2. Please login again.")
                           .arg(_account->prettyName(), _account->url().toDisplayString());

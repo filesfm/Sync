@@ -111,16 +111,6 @@ func codesignClientAppBundle(
     try recursivelyCodesign(path: pluginsPath, identity: codeSignIdentity)
     try recursivelyCodesign(path: "\(clientContentsDir)/Resources", identity: codeSignIdentity)
 
-    print("Code-signing QtWebEngineProcess...")
-    let qtWebEngineProcessPath =
-        "\(frameworksPath)/QtWebEngineCore.framework/Versions/A/Helpers/QtWebEngineProcess.app"
-    try codesign(identity: codeSignIdentity,
-                 path: qtWebEngineProcessPath,
-                 options: "--timestamp --force --verbose=4 --options runtime --deep --entitlements \"\(qtWebEngineProcessPath)/Contents/Resources/QtWebEngineProcess.entitlements\"")
-
-    print("Code-signing QtWebEngine...")
-    try codesign(identity: codeSignIdentity, path: "\(frameworksPath)/QtWebEngineCore.framework")
-
     // Time to fix notarisation issues.
     // Multiple components of the app will now have the get-task-allow entitlements.
     // We need to strip these out manually.

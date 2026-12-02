@@ -18,5 +18,5 @@ runs:
       with:
         version: ${{ inputs.version }}
         arch: ${{ inputs.arch }}
-        modules: 'qt5compat qtwebsockets qtshadertools qtwebengine qtwebchannel qtpositioning'
+        modules: 'qt5compat qtwebsockets qtshadertools'
         cache: true
