@@ -45,142 +45,15 @@
 
 #include "legalnotice.h"
 
-#include <QFileDialog>
 #include <QMessageBox>
 #include <QNetworkProxy>
 #include <QDir>
 #include <QScopedValueRollback>
 #include <QMessageBox>
 
-#include <KZip>
 #include <chrono>
 
 namespace {
-struct ZipEntry {
-    QString localFilename;
-    QString zipFilename;
-};
-
-ZipEntry fileInfoToZipEntry(const QFileInfo &info)
-{
-    return {
-        info.absoluteFilePath(),
-        info.fileName()
-    };
-}
-
-ZipEntry fileInfoToLogZipEntry(const QFileInfo &info)
-{
-    auto entry = fileInfoToZipEntry(info);
-    entry.zipFilename.prepend(QStringLiteral("logs/"));
-    return entry;
-}
-
-QVector<ZipEntry> syncFolderToDatabaseZipEntry(OCC::Folder *f)
-{
-    QVector<ZipEntry> result;
-
-    const auto journalPath = f->journalDb()->databaseFilePath();
-    const auto journalInfo = QFileInfo(journalPath);
-    const auto walJournalInfo = QFileInfo(journalPath + "-wal");
-    const auto shmJournalInfo = QFileInfo(journalPath + "-shm");
-
-    result += fileInfoToZipEntry(journalInfo);
-    if (walJournalInfo.exists()) {
-        result += fileInfoToZipEntry(walJournalInfo);
-    }
-    if (shmJournalInfo.exists()) {
-        result += fileInfoToZipEntry(shmJournalInfo);
-    }
-
-    return result;
-}
-
-QVector<ZipEntry> createDebugArchiveFileList()
-{
-    auto list = QVector<ZipEntry>();
-    OCC::ConfigFile cfg;
-
-    list.append(fileInfoToZipEntry(QFileInfo(cfg.configFile())));
-
-    const auto logger = OCC::Logger::instance();
-
-    if (!logger->logDir().isEmpty()) {
-        QDir dir(logger->logDir());
-        const auto infoList = dir.entryInfoList(QDir::Files);
-        std::transform(std::cbegin(infoList), std::cend(infoList),
-                       std::back_inserter(list),
-                       fileInfoToLogZipEntry);
-    } else if (!logger->logFile().isEmpty()) {
-        list.append(fileInfoToZipEntry(QFileInfo(logger->logFile())));
-    }
-
-    const auto folders = OCC::FolderMan::instance()->map().values();
-    std::for_each(std::cbegin(folders), std::cend(folders),
-                  [&list] (auto &folderIt) {
-                      const auto &newEntries = syncFolderToDatabaseZipEntry(folderIt);
-                      std::copy(std::cbegin(newEntries), std::cend(newEntries), std::back_inserter(list));
-                  });
-
-    return list;
-}
-
-bool createDebugArchive(const QString &filename)
-{
-    const auto fileInfo = QFileInfo(filename);
-    const auto dirInfo = QFileInfo(fileInfo.dir().absolutePath());
-    if (!dirInfo.isWritable()) {
-        QMessageBox::critical(
-            nullptr,
-            QObject::tr("Failed to create debug archive"),
-            QObject::tr("Could not create debug archive in selected location!"),
-            QMessageBox::Ok
-        );
-        return false;
-    }
-
-    const auto entries = createDebugArchiveFileList();
-
-    KZip zip(filename);
-    zip.open(QIODevice::WriteOnly);
-
-    for (const auto &entry : entries) {
-        zip.addLocalFile(entry.localFilename, entry.zipFilename);
-    }
-
-#ifdef BUILD_FILE_PROVIDER_MODULE
-    const auto fileProvider = OCC::Mac::FileProvider::instance();
-    if (fileProvider && fileProvider->fileProviderAvailable()) {
-        const auto tempDir = QTemporaryDir();
-        const auto xpc = fileProvider->xpc();
-        const auto vfsAccounts = OCC::Mac::FileProviderSettingsController::instance()->vfsEnabledAccounts();
-        for (const auto &accountUserIdAtHost : vfsAccounts) {
-            const auto accountState = OCC::AccountManager::instance()->accountFromUserId(accountUserIdAtHost);
-            if (!accountState) {
-                qWarning() << "Could not find account for" << accountUserIdAtHost;
-                continue;
-            }
-            const auto account = accountState->account();
-            const auto vfsLogFilename = QStringLiteral("macOS_vfs_%1.log").arg(account->davUser());
-            const auto vfsLogPath = tempDir.filePath(vfsLogFilename);
-            xpc->createDebugArchiveForExtension(accountUserIdAtHost, vfsLogPath);
-            zip.addLocalFile(vfsLogPath, vfsLogFilename);
-        }
-    }
-#endif
-
-    const auto clientParameters = QCoreApplication::arguments().join(' ').toUtf8();
-    zip.prepareWriting("__nextcloud_client_parameters.txt", {}, {}, clientParameters.size());
-    zip.writeData(clientParameters, clientParameters.size());
-    zip.finishWriting(clientParameters.size());
-
-    const auto buildInfo = QString(OCC::Theme::instance()->aboutInfo() + "\n\n" + OCC::Theme::instance()->aboutDetails()).toUtf8();
-    zip.prepareWriting("__nextcloud_client_buildinfo.txt", {}, {}, buildInfo.size());
-    zip.writeData(buildInfo, buildInfo.size());
-    zip.finishWriting(buildInfo.size());
-    return true;
-}
-
 QStringList collectLogFilePaths()
 {
     auto list = QStringList();
@@ -211,10 +84,6 @@ GeneralSettings::GeneralSettings(QWidget *parent)
     _ui->setupUi(this);
 
     updatePollIntervalVisibility();
-    
-    connect(_ui->serverNotificationsCheckBox, &QAbstractButton::toggled,
-        this, &GeneralSettings::slotToggleOptionalServerNotifications);
-    _ui->serverNotificationsCheckBox->setToolTip(tr("Server notifications that require attention."));
 
     connect(_ui->showInExplorerNavigationPaneCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::slotShowInExplorerNavigationPane);
 
@@ -288,7 +157,6 @@ GeneralSettings::GeneralSettings(QWidget *parent)
     _ui->monoIconsCheckBox->setVisible(Theme::instance()->monoIconsAvailable());
 
     connect(_ui->ignoredFilesButton, &QAbstractButton::clicked, this, &GeneralSettings::slotIgnoreFilesEditor);
-    connect(_ui->debugArchiveButton, &QAbstractButton::clicked, this, &GeneralSettings::slotCreateDebugArchive);
     connect(_ui->uploadLogsButton, &QAbstractButton::clicked, this, &GeneralSettings::slotUploadLogs);
 
     // accountAdded means the wizard was finished and the wizard might change some options.
@@ -316,7 +184,6 @@ void GeneralSettings::loadMiscSettings()
     ConfigFile cfgFile;
 
     _ui->monoIconsCheckBox->setChecked(cfgFile.monoIcons());
-    _ui->serverNotificationsCheckBox->setChecked(cfgFile.optionalServerNotifications());
     _ui->showInExplorerNavigationPaneCheckBox->setChecked(cfgFile.showInExplorerNavigationPane());
 #ifdef WITH_CRASHREPORTER
     _ui->crashreporterCheckBox->setChecked(cfgFile.crashReporter());
@@ -461,12 +328,6 @@ void GeneralSettings::slotToggleLaunchOnStartup(bool enable)
     Utility::setLaunchOnStartup(theme->appName(), theme->appNameGUI(), enable);
 }
 
-void GeneralSettings::slotToggleOptionalServerNotifications(bool enable)
-{
-    ConfigFile cfgFile;
-    cfgFile.setOptionalServerNotifications(enable);
-}
-
 void GeneralSettings::slotShowInExplorerNavigationPane(bool checked)
 {
     ConfigFile cfgFile;
@@ -487,28 +348,6 @@ void GeneralSettings::slotIgnoreFilesEditor()
         _ignoreEditor->open();
     } else {
         ownCloudGui::raiseDialog(_ignoreEditor);
-    }
-}
-
-void GeneralSettings::slotCreateDebugArchive()
-{
-    const auto filename = QFileDialog::getSaveFileName(
-        this,
-        tr("Create Debug Archive"),
-        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),
-        tr("Zip Archives") + " (*.zip)"
-    );
-
-    if (filename.isEmpty()) {
-        return;
-    }
-
-    if (createDebugArchive(filename)) {
-        QMessageBox::information(
-            this,
-            tr("Debug Archive Created"),
-            tr("Debug archive is created at %1").arg(filename)
-        );
     }
 }
 

@@ -50,10 +50,8 @@ public slots:
 private slots:
     void saveMiscSettings();
     void slotToggleLaunchOnStartup(bool);
-    void slotToggleOptionalServerNotifications(bool);
     void slotShowInExplorerNavigationPane(bool);
     void slotIgnoreFilesEditor();
-    void slotCreateDebugArchive();
     void slotUploadLogs();
     void loadMiscSettings();
     void slotShowLegalNotice();

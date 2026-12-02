@@ -46,13 +46,6 @@
         </property>
        </widget>
       </item>
-      <item row="1" column="1">
-       <widget class="QCheckBox" name="serverNotificationsCheckBox">
-        <property name="text">
-         <string>Show Server &amp;Notifications</string>
-        </property>
-       </widget>
-      </item>
      </layout>
     </widget>
    </item>
@@ -72,41 +65,7 @@
        </widget>
       </item>
       <item>
-       <layout class="QHBoxLayout" name="horizontalLayout_debugArchive" stretch="1,0">
-        <item>
-         <layout class="QVBoxLayout" name="verticalLayout_debugArchiveText">
-          <property name="spacing">
-           <number>2</number>
-          </property>
-          <item>
-           <widget class="QLabel" name="debugArchiveDescriptionLabel">
-            <property name="text">
-             <string>Saves a local diagnostic bundle — logs, the sync database and your settings — to a folder on your computer.</string>
-            </property>
-            <property name="wordWrap">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <widget class="QPushButton" name="debugArchiveButton">
-          <property name="sizePolicy">
-           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-            <horstretch>0</horstretch>
-            <verstretch>0</verstretch>
-           </sizepolicy>
-          </property>
-          <property name="text">
-           <string>Create Debug Archive</string>
-          </property>
-         </widget>
-        </item>
-       </layout>
-      </item>
-      <item>
-       <layout class="QHBoxLayout" name="horizontalLayout_uploadLogs" stretch="1,0">
+       <layout class="QHBoxLayout" name="horizontalLayout_uploadLogs" stretch="0,0,1">
         <item>
          <layout class="QVBoxLayout" name="verticalLayout_uploadLogsText">
           <property name="spacing">
@@ -115,10 +74,10 @@
           <item>
            <widget class="QLabel" name="uploadLogsDescriptionLabel">
             <property name="text">
-             <string>Sends your logs directly to files.fm support for troubleshooting.</string>
+             <string>Sends your logs directly to files.fm support for troubleshooting</string>
             </property>
             <property name="wordWrap">
-             <bool>true</bool>
+             <bool>false</bool>
             </property>
            </widget>
           </item>
@@ -136,6 +95,19 @@
            <string>Upload Logs</string>
           </property>
          </widget>
+        </item>
+        <item>
+         <spacer name="horizontalSpacer_uploadLogs">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>40</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
         </item>
        </layout>
       </item>
@@ -587,7 +559,6 @@
  </widget>
  <tabstops>
   <tabstop>autostartCheckBox</tabstop>
-  <tabstop>serverNotificationsCheckBox</tabstop>
   <tabstop>ignoredFilesButton</tabstop>
   <tabstop>newFolderLimitCheckBox</tabstop>
   <tabstop>newFolderLimitSpinBox</tabstop>
