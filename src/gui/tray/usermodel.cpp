@@ -1519,20 +1519,35 @@ void UserModel::removeAccount(const int id)
         return;
     }
 
-    QMessageBox messageBox(QMessageBox::Question,
-                           tr("Confirm Account Removal"),
-                           tr("<p>Do you really want to remove the connection to the account <i>%1</i>?</p>"
-                              "<p><b>Note:</b> This will <b>not</b> delete any files.</p>")
-                               .arg(_users[id]->name()),
-                           QMessageBox::NoButton);
-    const auto * const yesButton = messageBox.addButton(tr("Remove connection"), QMessageBox::YesRole);
-    messageBox.addButton(tr("Cancel"), QMessageBox::NoRole);
+    // Show the dialog asynchronously: this is called from a QML signal handler, and a nested
+    // event loop (exec()) lets QML destroy the calling delegate while its handler still runs.
+    const QPointer<User> user = _users[id];
+    const auto messageBox = new QMessageBox(QMessageBox::Question,
+                                            tr("Confirm Account Removal"),
+                                            tr("<p>Do you really want to remove the connection to the account <i>%1</i>?</p>"
+                                               "<p><b>Note:</b> This will <b>not</b> delete any files.</p>")
+                                                .arg(user->name()),
+                                            QMessageBox::NoButton);
+    messageBox->setAttribute(Qt::WA_DeleteOnClose);
+    const auto yesButton = messageBox->addButton(tr("Remove connection"), QMessageBox::YesRole);
+    messageBox->addButton(tr("Cancel"), QMessageBox::NoRole);
 
-    messageBox.exec();
-    if (messageBox.clickedButton() != yesButton) {
-        return;
-    }
+    connect(messageBox, &QMessageBox::finished, this, [this, messageBox, yesButton, user] {
+        if (messageBox->clickedButton() != yesButton || !user) {
+            return;
+        }
 
+        const auto id = static_cast<int>(_users.indexOf(user.data()));
+        if (id >= 0) {
+            removeAccountConfirmed(id);
+        }
+    });
+
+    messageBox->open();
+}
+
+void UserModel::removeAccountConfirmed(const int id)
+{
     _users[id]->logout();
     _users[id]->removeAccount();
 

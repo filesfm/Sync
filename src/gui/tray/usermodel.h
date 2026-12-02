@@ -274,6 +274,7 @@ protected:
 private:
     static UserModel *_instance;
     UserModel(QObject *parent = nullptr);
+    void removeAccountConfirmed(const int id);
     QList<User*> _users;
     int _currentUserId = -1;
     bool _init = true;
