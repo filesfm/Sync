@@ -60,7 +60,6 @@ private slots:
 #if defined(BUILD_UPDATER)
     void slotUpdateInfo();
     void slotUpdateCheckNow();
-    void slotToggleAutoUpdateCheck();
 #endif
 
 protected:

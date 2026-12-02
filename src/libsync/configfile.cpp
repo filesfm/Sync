@@ -680,7 +680,11 @@ void ConfigFile::setSkipUpdateCheck(bool skip, const QString &connectionGroupNam
 
 bool ConfigFile::autoUpdateCheck(const QString &connectionGroupName) const
 {
-    return getConfig<bool>(QLatin1String(autoUpdateCheckC), connectionGroupName);
+    Q_UNUSED(connectionGroupName)
+    // Automatic update checks are mandatory: there is no user-facing or
+    // server-managed way to turn them off, regardless of what may be stored
+    // under autoUpdateCheckC from an older client version.
+    return true;
 }
 
 ResolvedSetting ConfigFile::getConfig(const QString &name, const QVariant &builtinDefault, const QString &connectionGroupName) const

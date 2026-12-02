@@ -224,9 +224,6 @@ void GeneralSettings::slotUpdateInfo()
                 this,
                 &GeneralSettings::slotUpdateCheckNow,
                 Qt::UniqueConnection);
-        connect(_ui->autoCheckForUpdatesCheckBox, &QAbstractButton::toggled, this,
-                &GeneralSettings::slotToggleAutoUpdateCheck, Qt::UniqueConnection);
-        _ui->autoCheckForUpdatesCheckBox->setChecked(config.autoUpdateCheck());
     }
 
     // Note: the sparkle-updater is not an OCUpdater
@@ -280,12 +277,6 @@ void GeneralSettings::slotUpdateCheckNow()
     }
 }
 
-void GeneralSettings::slotToggleAutoUpdateCheck()
-{
-    ConfigFile cfgFile;
-    bool isChecked = _ui->autoCheckForUpdatesCheckBox->isChecked();
-    cfgFile.setAutoUpdateCheck(isChecked, QString());
-}
 #endif // defined(BUILD_UPDATER)
 
 void GeneralSettings::saveMiscSettings()
