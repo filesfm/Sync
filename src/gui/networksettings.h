@@ -35,7 +35,7 @@ class NetworkSettings : public QWidget
     Q_OBJECT
 
 public:
-    explicit NetworkSettings(const AccountPtr &account = {}, QWidget *parent = nullptr);
+    explicit NetworkSettings(const AccountPtr &account, QWidget *parent = nullptr);
     ~NetworkSettings() override;
     [[nodiscard]] QSize sizeHint() const override;
 

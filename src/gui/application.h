@@ -128,6 +128,7 @@ private:
     AccountManager::AccountsRestoreResult restoreLegacyAccount();
     bool setupConfigFolderFromLegacyLocation(const QString &legacyLocation) const;
     void setupAccountsAndFolders();
+    void migrateGlobalProxyToAccounts();
 
     /**
      * Maybe a newer version of the client was used with this config file:

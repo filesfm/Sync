@@ -400,6 +400,8 @@ Application::Application(int &argc, char **argv)
                 accountState->account()->setNetworkProxySetting(Account::AccountNetworkProxySetting::GlobalProxy);
             }
         }
+    } else {
+        migrateGlobalProxyToAccounts();
     }
     _proxy.setupQtProxyFromConfig(); // folders have to be defined first, than we set up the Qt proxy.
 
@@ -587,6 +589,38 @@ bool Application::setupConfigFolderFromLegacyLocation(const QString &legacyLocat
     }
 
     return false;
+}
+
+void Application::migrateGlobalProxyToAccounts()
+{
+    // The global Network settings page was removed: proxy settings are per-account only.
+    // Accounts that followed a custom global proxy get it as their own setting, and the
+    // global proxy (still used for traffic outside of accounts) goes back to the system proxy.
+    ConfigFile cfg;
+    const auto globalProxyType = static_cast<QNetworkProxy::ProxyType>(cfg.proxyType());
+    if (!cfg.exists() || globalProxyType == QNetworkProxy::DefaultProxy) {
+        return;
+    }
+
+    const auto accounts = AccountManager::instance()->accounts();
+    for (const auto &accountState : accounts) {
+        const auto account = accountState ? accountState->account() : AccountPtr{};
+        if (!account || account->networkProxySetting() != Account::AccountNetworkProxySetting::GlobalProxy) {
+            continue;
+        }
+
+        qCInfo(lcApplication) << "Migrating global proxy settings to account" << account->displayName();
+        account->setProxySettings(Account::AccountNetworkProxySetting::AccountSpecificProxy,
+                                  globalProxyType,
+                                  cfg.proxyHostName(),
+                                  cfg.proxyPort(),
+                                  cfg.proxyNeedsAuth(),
+                                  cfg.proxyUser(),
+                                  cfg.proxyPassword());
+        AccountManager::instance()->saveAccount(account);
+    }
+
+    cfg.setProxyType(QNetworkProxy::DefaultProxy);
 }
 
 AccountManager::AccountsRestoreResult Application::restoreLegacyAccount()
