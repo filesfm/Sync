@@ -28,7 +28,7 @@ AbstractButton {
 
 
     Accessible.role: Accessible.MenuItem
-    Accessible.name: qsTr("Switch to account") + " " + model.name + (model.isCurrentUser ? (" " + qsTr("(current account)")) : "")
+    Accessible.name: qsTr("Switch to account") + " " + model.name + ((model.isCurrentUser && UserModel.numUsers() > 1) ? (" " + qsTr("(current account)")) : "")
 
     height: Style.trayWindowHeaderHeight
 
@@ -127,7 +127,7 @@ AbstractButton {
 
         EnforcedPlainTextLabel {
             id: currentAccountIndicator
-            visible: model.isCurrentUser
+            visible: model.isCurrentUser && UserModel.numUsers() > 1
             Layout.alignment: Qt.AlignVCenter
             Layout.rightMargin: Style.accountLabelsSpacing
             text: "✓"
