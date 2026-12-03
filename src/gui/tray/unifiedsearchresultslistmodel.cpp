@@ -25,6 +25,7 @@
 #include <algorithm>
 
 #include <QAbstractListModel>
+#include <QScopeGuard>
 
 namespace {
 QString localFileTypeIconNameForFileName(const QString &fileName)
@@ -409,6 +410,7 @@ void UnifiedSearchResultsListModel::setSearchTerm(const QString &term)
     }
 
     disconnectAndClearSearchJobs();
+    setWaitingForProviders(false);
 
     clearCurrentFetchMoreInProgressProviderId();
 
@@ -450,7 +452,9 @@ void UnifiedSearchResultsListModel::setSearchTerm(const QString &term)
 
 bool UnifiedSearchResultsListModel::isSearchInProgress() const
 {
-    return !_searchJobConnections.isEmpty();
+    // Fetching the providers is the first step of the first search, so it counts as searching:
+    // otherwise "nothing found" is shown until the providers arrive and the real search starts.
+    return _waitingForProviders || !_searchJobConnections.isEmpty();
 }
 
 void UnifiedSearchResultsListModel::resultClicked(const QString &remotePath) const
@@ -578,17 +582,39 @@ void UnifiedSearchResultsListModel::slotSearchTermEditingFinished()
     }
 
     if (_providers.isEmpty()) {
-        auto job = new JsonApiJob(_accountState->account(), QLatin1String("ocs/v2.php/search/providers"));
-        QObject::connect(job, &JsonApiJob::jsonReceived, this, &UnifiedSearchResultsListModel::slotFetchProvidersFinished);
-        job->start();
+        // The search starts with the current search term once the providers arrive
+        setWaitingForProviders(true);
+        if (!_fetchProvidersJob) {
+            _fetchProvidersJob = new JsonApiJob(_accountState->account(), QLatin1String("ocs/v2.php/search/providers"));
+            QObject::connect(_fetchProvidersJob, &JsonApiJob::jsonReceived, this, &UnifiedSearchResultsListModel::slotFetchProvidersFinished);
+            _fetchProvidersJob->start();
+        }
     } else {
         startSearch();
+    }
+}
+
+void UnifiedSearchResultsListModel::setWaitingForProviders(bool waiting)
+{
+    if (_waitingForProviders == waiting) {
+        return;
+    }
+
+    const auto wasSearchInProgress = isSearchInProgress();
+    _waitingForProviders = waiting;
+    if (isSearchInProgress() != wasSearchInProgress) {
+        emit isSearchInProgressChanged();
     }
 }
 
 void UnifiedSearchResultsListModel::slotFetchProvidersFinished(const QJsonDocument &json, int statusCode)
 {
     const auto job = qobject_cast<JsonApiJob *>(sender());
+
+    _fetchProvidersJob.clear();
+
+    // Start the provider searches before clearing the flag, so the search never looks finished in between
+    const auto waitingForProvidersGuard = qScopeGuard([this] { setWaitingForProviders(false); });
 
     if (!job) {
         qCCritical(lcUnifiedSearch) << QStringLiteral("Failed to fetch providers.").arg(_searchTerm);
@@ -624,7 +650,8 @@ void UnifiedSearchResultsListModel::slotFetchProvidersFinished(const QJsonDocume
         }
     }
 
-    if (!_providers.empty()) {
+    // Only search if a finished search term is still waiting for the providers: changing it cancels that
+    if (!_providers.empty() && _waitingForProviders) {
         startSearch();
     }
 }

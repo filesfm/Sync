@@ -16,12 +16,14 @@
 
 #include "unifiedsearchresult.h"
 
+#include <QPointer>
 #include <limits>
 
 #include <QtCore>
 
 namespace OCC {
 class AccountState;
+class JsonApiJob;
 
 /**
  * @brief The UnifiedSearchResultsListModel
@@ -102,6 +104,7 @@ private:
     void removeFetchMoreTrigger(const QString &providerId);
 
     void disconnectAndClearSearchJobs();
+    void setWaitingForProviders(bool waiting);
 
     void clearCurrentFetchMoreInProgressProviderId();
 
@@ -129,6 +132,8 @@ private:
     QString _searchTerm;
     QString _errorString;
     bool _waitingForSearchTermEditEnd = false;
+    bool _waitingForProviders = false;
+    QPointer<JsonApiJob> _fetchProvidersJob;
 
     QString _currentFetchMoreInProgressProviderId;
 
