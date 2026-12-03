@@ -103,10 +103,7 @@ GeneralSettings::GeneralSettings(QWidget *parent)
         _ui->autostartCheckBox->setChecked(ConfigFile().launchOnSystemStartup());
     }
 
-#ifdef Q_OS_MACOS
-    // The macOS style spaces rows by Apple's layout guidelines and gives layouts of child
-    // widgets large margins, which leaves big gaps between the lines of this page.
-    // Use the compact spacing of the other platforms instead.
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN32)
     constexpr auto compactSpacing = 6;
     _ui->gridLayout_2->setVerticalSpacing(compactSpacing);
     _ui->verticalLayout_diagnostics->setSpacing(compactSpacing);
