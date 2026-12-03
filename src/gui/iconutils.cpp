@@ -67,7 +67,7 @@ QImage findImageWithCustomColor(const QString &fileName,
             iconBaseColors.contains(customColorName) && QFile::exists(possiblePath)) {
 
         if (requestedSize.width() > 0 && requestedSize.height() > 0) {
-            return QIcon(possiblePath).pixmap(requestedSize).toImage();
+            return QIcon(possiblePath).pixmap(requestedSize, 1.0).toImage();
         } else {
             return QImage{possiblePath};
         }
