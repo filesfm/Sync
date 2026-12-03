@@ -1480,12 +1480,19 @@ void UserModel::setCurrentUserId(const int id)
         return;
     }
 
+    const auto oldId = _currentUserId;
+
     const auto isCurrentUserChanged = !_users[id]->isCurrentUser();
     if (isCurrentUserChanged) {
         for (const auto user : std::as_const(_users)) {
             user->setCurrentUser(false);
         }
         _users[id]->setCurrentUser(true);
+
+        if (oldId >= 0 && oldId < _users.size()) {
+            emit dataChanged(index(oldId, 0), index(oldId, 0), {IsCurrentUserRole});
+        }
+        emit dataChanged(index(id, 0), index(id, 0), {IsCurrentUserRole});
     }
 
     if (_currentUserId == id && isCurrentUserChanged) {
