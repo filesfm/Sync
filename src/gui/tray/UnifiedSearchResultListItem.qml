@@ -47,7 +47,8 @@ MouseArea {
     Rectangle {
         id: unifiedSearchResultHoverBackground
         anchors.fill: parent
-        color: parent.containsMouse ? "#e6e6e6" : "transparent"
+        color: !parent.containsMouse ? "transparent"
+                                     : Style.darkMode ? Qt.rgba(1, 1, 1, 0.1) : "#e6e6e6"
     }
 
     Loader {

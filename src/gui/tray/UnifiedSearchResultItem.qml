@@ -45,6 +45,15 @@ RowLayout {
     property color titleColor: palette.buttonText
     property color sublineColor: palette.dark
 
+    // Background of the buttons at the end of a result: light grey in light mode,
+    // a subtle translucent white in dark mode so the light icons stay readable
+    function actionButtonColor(button) {
+        if (Style.darkMode) {
+            return Qt.rgba(1, 1, 1, button.down ? 0.28 : button.hovered ? 0.2 : 0.12)
+        }
+        return button.down ? Qt.darker("lightgrey", 1.2) : button.hovered ? Qt.darker("lightgrey", 1.1) : "lightgrey"
+    }
+
 
     Accessible.role: Accessible.ListItem
     Accessible.name: resultTitle
@@ -142,6 +151,7 @@ RowLayout {
             }
         }
         icon.source: "image://svgimage-custom-color/folder-outline.svg/"
+        icon.color: palette.buttonText
         leftPadding: 8  // Adjusted
         rightPadding: 8 // Adjusted
         topPadding: 8   // Adjusted
@@ -153,7 +163,7 @@ RowLayout {
 
         background: Rectangle {
             radius: 8
-            color: "lightgrey"
+            color: unifiedSearchResultItemDetails.actionButtonColor(localButton)
             border.color: "transparent"
         }
 
@@ -176,6 +186,7 @@ RowLayout {
     Button {
         id: webButton
         icon.source: "image://svgimage-custom-color/web-outline.svg/"
+        icon.color: palette.buttonText
         leftPadding: 8  // Adjusted
         rightPadding: 8 // Adjusted
         topPadding: 8   // Adjusted
@@ -187,7 +198,7 @@ RowLayout {
 
         background: Rectangle {
             radius: 8
-            color: "lightgrey"
+            color: unifiedSearchResultItemDetails.actionButtonColor(webButton)
             border.color: "transparent"
         }
 
