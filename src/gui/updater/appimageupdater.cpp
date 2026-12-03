@@ -324,7 +324,7 @@ void AppImageUpdater::wipeUpdateData()
     ConfigFile cfg;
     QSettings settings(cfg.configFile(), QSettings::IniFormat);
     const auto updateFileName = settings.value(updateAvailableC).toString();
-    if (!updateFileName.isEmpty()) {
+    if (!updateFileName.isEmpty() && updateFileName != runningPackagePath()) {
         QFile::remove(updateFileName);
     }
 #ifdef Q_OS_FREEBSD

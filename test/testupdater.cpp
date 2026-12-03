@@ -286,6 +286,44 @@ private Q_SLOTS:
         qunsetenv("APPIMAGE");
     }
 
+    // Reproduces the AppImage self-update deleting both the old and the new
+    // file: the running AppImage's own path ends up stored as
+    // Updater/updateAvailable (markUpdateReady() does this once the download
+    // completes), and the next startup after the swap sees
+    // updateSucceeded() == true and must not delete the file it is running
+    // from, unlike NSISUpdater where that setting always names a disposable
+    // installer.
+    void testAppImageUpdaterKeepsRunningFileAfterSuccessfulUpdate()
+    {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        QVERIFY(ConfigFile::setConfDir(tempDir.path()));
+
+        ConfigFile cfg;
+        const auto runningAppImage = FileSystem::joinPath(tempDir.path(), "files_fm_sync-600.0.0.AppImage"_L1);
+        QFile(runningAppImage).open(QIODevice::WriteOnly);
+        qputenv("APPIMAGE", runningAppImage.toLocal8Bit());
+
+        {
+            QSettings settings(cfg.configFile(), QSettings::IniFormat);
+            settings.setValue("Updater/updateAvailable"_L1, runningAppImage);
+            settings.setValue("Updater/updateTargetVersion"_L1, "1.0.0"_L1);
+            settings.setValue("Updater/updateTargetVersionString"_L1, "1.0.0"_L1);
+            settings.setValue("Updater/autoUpdateAttempted"_L1, true);
+            settings.sync();
+        }
+
+        // the new AppImage is now running, so the update has already succeeded
+        QVERIFY(Updater::Helper::currentVersionToInt() > Updater::Helper::stringVersionToInt("1.0.0"_L1));
+
+        AppImageUpdater updater(QUrl("http://localhost:1/updateinfo.xml"_L1));
+        updater.handleStartup();
+
+        QVERIFY2(QFileInfo::exists(runningAppImage), "handleStartup() deleted the AppImage it is currently running from");
+
+        qunsetenv("APPIMAGE");
+    }
+
     void testAppImageUpdaterRejectsMalformedVersion()
     {
         QTemporaryDir tempDir;
