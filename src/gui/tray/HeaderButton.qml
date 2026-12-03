@@ -52,6 +52,16 @@ Button {
         button: Style.adjustedCurrentUserHeaderColor
     }
 
+    // The macOS style draws a gray native bezel when a flat button is pressed.
+    // Replace it there with a highlight in the header colours, like the other platforms.
+    readonly property Rectangle macOSBackground: Rectangle {
+        radius: 4
+        color: root.palette.button
+        visible: root.down || root.checked || (root.enabled && root.hovered)
+        opacity: root.down || root.checked ? 1.0 : 0.5
+    }
+    Binding { target: root; property: "background"; value: root.macOSBackground; when: Qt.platform.os === "osx" }
+
     Layout.alignment: Qt.AlignRight
     Layout.preferredWidth: height
     Layout.preferredHeight: Style.trayWindowHeaderHeight

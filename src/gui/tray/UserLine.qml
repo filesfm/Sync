@@ -145,6 +145,21 @@ AbstractButton {
             Layout.fillHeight: true
             flat: true
 
+            // The macOS style draws a gray native bezel when a flat button is pressed.
+            // Replace it there with a rounded highlight, like the other platforms.
+            readonly property bool isMacOS: Qt.platform.os === "osx"
+            readonly property Rectangle macOSBackground: Rectangle {
+                radius: 4
+                color: userMoreButton.palette.button
+                visible: userMoreButton.down || userMoreButtonMenu.visible || (userMoreButton.enabled && userMoreButton.hovered)
+                opacity: userMoreButton.down || userMoreButtonMenu.visible ? 1.0 : 0.5
+            }
+            Binding { target: userMoreButton; property: "background"; value: userMoreButton.macOSBackground; when: userMoreButton.isMacOS }
+            Binding { target: userMoreButton; property: "leftInset"; value: 0; when: userMoreButton.isMacOS }
+            Binding { target: userMoreButton; property: "rightInset"; value: 0; when: userMoreButton.isMacOS }
+            Binding { target: userMoreButton; property: "topInset"; value: 0; when: userMoreButton.isMacOS }
+            Binding { target: userMoreButton; property: "bottomInset"; value: 0; when: userMoreButton.isMacOS }
+
             Accessible.role: Accessible.ButtonMenu
             Accessible.name: qsTr("Account actions")
             Accessible.onPressAction: userMoreButtonMouseArea.clicked()

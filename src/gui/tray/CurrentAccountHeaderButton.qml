@@ -31,6 +31,23 @@ Button {
 
     display: AbstractButton.IconOnly
     flat: true
+    hoverEnabled: Style.hoverEffectsEnabled
+
+    // The macOS style draws a gray native bezel when a flat button is pressed.
+    // Replace it there with a rounded highlight in the header colours that matches
+    // the border drawn around this button in TrayWindowHeader.
+    readonly property bool isMacOS: Qt.platform.os === "osx"
+    readonly property Rectangle macOSBackground: Rectangle {
+        radius: 15
+        color: root.palette.button
+        visible: root.down || accountMenu.visible || (root.enabled && root.hovered)
+        opacity: root.down || accountMenu.visible ? 1.0 : 0.5
+    }
+    Binding { target: root; property: "background"; value: root.macOSBackground; when: root.isMacOS }
+    Binding { target: root; property: "leftInset"; value: 0; when: root.isMacOS }
+    Binding { target: root; property: "rightInset"; value: 0; when: root.isMacOS }
+    Binding { target: root; property: "topInset"; value: 0; when: root.isMacOS }
+    Binding { target: root; property: "bottomInset"; value: 0; when: root.isMacOS }
 
     Accessible.role: Accessible.ButtonMenu
     Accessible.name: qsTr("Current account")
