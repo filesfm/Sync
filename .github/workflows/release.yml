@@ -1073,7 +1073,7 @@ jobs:
       - name: Install icoutils (icotool) via MSYS2
         shell: pwsh
         run: |
-          & C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed mingw-w64-x86_64-icoutils
+          & C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-icoutils
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # windows-2022 runners ship WiX Toolset v3.x preinstalled but don't
@@ -1480,7 +1480,7 @@ jobs:
       - name: Install icoutils (icotool) via MSYS2
         shell: pwsh
         run: |
-          & C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed mingw-w64-x86_64-icoutils
+          & C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-icoutils
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install WiX Toolset 3.14.1 (ARM64-capable) via NuGet
