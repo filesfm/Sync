@@ -326,9 +326,6 @@ public:
      */
     [[nodiscard]] QString enforcedLocale() const { return QString(); }
 
-    /** colored, white or black */
-    [[nodiscard]] QString systrayIconFlavor(bool mono) const;
-
 #ifndef TOKEN_AUTH_ONLY
     /**
      * Override to use a string or a custom image name.
@@ -377,21 +374,6 @@ public:
      * Legal notice dialog version detail contents
      */
     [[nodiscard]] QString aboutDetails() const;
-
-    /**
-     * Define if the systray icons should be using mono design
-     */
-    void setSystrayUseMonoIcons(bool mono);
-
-    /**
-     * Retrieve whether to use mono icons for systray
-     */
-    [[nodiscard]] bool systrayUseMonoIcons() const;
-
-    /**
-     * Check if mono icons are available
-     */
-    [[nodiscard]] bool monoIconsAvailable() const;
 
     /**
      * @brief Where to check for new Updates.
@@ -655,7 +637,6 @@ protected:
     Theme();
 
 Q_SIGNALS:
-    void systrayUseMonoIconsChanged(bool);
     void systemPaletteChanged(const QPalette &palette);
     void darkModeChanged();
     void overrideServerUrlChanged();
@@ -676,7 +657,6 @@ private:
 #endif
 
     static Theme *_instance;
-    bool _mono = false;
 
     QString _overrideServerUrl;
     bool _forceOverrideServerUrl = false;

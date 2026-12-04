@@ -128,7 +128,6 @@ GeneralSettings::GeneralSettings(QWidget *parent)
     loadMiscSettings();
 
     // misc
-    connect(_ui->monoIconsCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->crashreporterCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->newFolderLimitCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->newFolderLimitSpinBox, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, &GeneralSettings::saveMiscSettings);
@@ -162,10 +161,6 @@ GeneralSettings::GeneralSettings(QWidget *parent)
     _ui->horizontalLayout_3->getContentsMargins(&m0, &m1, &m2, &m3);
     _ui->horizontalLayout_3->setContentsMargins(0, m1, m2, m3);
 
-    // OEM themes are not obliged to ship mono icons, so there
-    // is no point in offering an option
-    _ui->monoIconsCheckBox->setVisible(Theme::instance()->monoIconsAvailable());
-
     connect(_ui->ignoredFilesButton, &QAbstractButton::clicked, this, &GeneralSettings::slotIgnoreFilesEditor);
     connect(_ui->uploadLogsButton, &QAbstractButton::clicked, this, &GeneralSettings::slotUploadLogs);
 
@@ -193,13 +188,11 @@ void GeneralSettings::loadMiscSettings()
     QScopedValueRollback<bool> scope(_currentlyLoading, true);
     ConfigFile cfgFile;
 
-    _ui->monoIconsCheckBox->setChecked(cfgFile.monoIcons());
     _ui->showInExplorerNavigationPaneCheckBox->setChecked(cfgFile.showInExplorerNavigationPane());
 #ifdef WITH_CRASHREPORTER
     _ui->crashreporterCheckBox->setChecked(cfgFile.crashReporter());
 #endif
     _ui->newExternalStorage->setChecked(cfgFile.confirmExternalStorage());
-    _ui->monoIconsCheckBox->setChecked(cfgFile.monoIcons());
     _ui->moveFilesToTrashCheckBox->setChecked(cfgFile.moveToTrash());
 
     auto newFolderLimit = cfgFile.newBigFolderSizeLimit();
@@ -210,9 +203,8 @@ void GeneralSettings::loadMiscSettings()
     _ui->stopExistingFolderNowBigSyncCheckBox->setEnabled(_ui->existingFolderLimitCheckBox->isChecked());
     _ui->stopExistingFolderNowBigSyncCheckBox->setChecked(_ui->existingFolderLimitCheckBox->isChecked() && cfgFile.stopSyncingExistingFoldersOverLimit());
     _ui->newExternalStorage->setChecked(cfgFile.confirmExternalStorage());
-    _ui->monoIconsCheckBox->setChecked(cfgFile.monoIcons());
 
-    const auto interval = cfgFile.remotePollInterval(); 
+    const auto interval = cfgFile.remotePollInterval();
     _ui->remotePollIntervalSpinBox->setValue(static_cast<int>(interval.count() / 1000));
     updatePollIntervalVisibility(); 
 }
@@ -297,13 +289,10 @@ void GeneralSettings::saveMiscSettings()
 
     ConfigFile cfgFile;
 
-    const auto useMonoIcons = _ui->monoIconsCheckBox->isChecked();
     const auto newFolderLimitEnabled = _ui->newFolderLimitCheckBox->isChecked();
     const auto existingFolderLimitEnabled = newFolderLimitEnabled && _ui->existingFolderLimitCheckBox->isChecked();
     const auto stopSyncingExistingFoldersOverLimit = existingFolderLimitEnabled && _ui->stopExistingFolderNowBigSyncCheckBox->isChecked();
-    Theme::instance()->setSystrayUseMonoIcons(useMonoIcons);
 
-    cfgFile.setMonoIcons(useMonoIcons);
 #ifdef WITH_CRASHREPORTER
     cfgFile.setCrashReporter(_ui->crashreporterCheckBox->isChecked());
 #endif

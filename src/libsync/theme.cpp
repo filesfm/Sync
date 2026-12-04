@@ -97,8 +97,6 @@ Theme *Theme::instance()
 {
     if (!_instance) {
         _instance = new THEME_CLASS;
-        // some themes may not call the base ctor
-        _instance->_mono = false;
     }
     return _instance;
 }
@@ -291,12 +289,8 @@ QIcon Theme::applicationIcon() const
  */
 QIcon Theme::themeIcon(const QString &name, bool sysTray) const
 {
-    QString flavor;
-    if (sysTray) {
-        flavor = systrayIconFlavor(_mono);
-    } else {
-        flavor = QLatin1String("colored");
-    }
+    Q_UNUSED(sysTray)
+    const QString flavor = QLatin1String("colored");
 
     QString key = name + "," + flavor;
     QIcon &cached = _iconCache[key];
@@ -340,18 +334,13 @@ QIcon Theme::themeIcon(const QString &name, bool sysTray) const
         }
     }
 
-#ifdef Q_OS_MACOS
-    // This defines the icon as a template and enables automatic macOS color handling
-    // See https://bugreports.qt.io/browse/QTBUG-42109
-    cached.setIsMask(_mono && sysTray);
-#endif
-
     return cached;
 }
 
 QString Theme::themeImagePath(const QString &name, int size, bool sysTray) const
 {
-    const auto flavor = (!isBranded() && sysTray) ? systrayIconFlavor(_mono) : QLatin1String("colored");
+    Q_UNUSED(sysTray)
+    const auto flavor = QLatin1String("colored");
     const auto useSvg = shouldPreferSvg();
 
     // branded client may have several sizes of the same icon
@@ -575,34 +564,6 @@ QString Theme::forceConfigAuthType() const
 QString Theme::defaultClientFolder() const
 {
     return appName();
-}
-
-QString Theme::systrayIconFlavor(bool mono) const
-{
-    QString flavor;
-    if (mono) {
-        flavor = Utility::hasDarkSystray() ? QLatin1String("white") : QLatin1String("black");
-    } else {
-        flavor = QLatin1String("colored");
-    }
-    return flavor;
-}
-
-void Theme::setSystrayUseMonoIcons(bool mono)
-{
-    _mono = mono;
-    Q_EMIT systrayUseMonoIconsChanged(mono);
-}
-
-bool Theme::systrayUseMonoIcons() const
-{
-    return _mono;
-}
-
-bool Theme::monoIconsAvailable() const
-{
-    QString themeDir = QString(Theme::themePrefix) + QString::fromLatin1("%1/").arg(Theme::instance()->systrayIconFlavor(true));
-    return QDir(themeDir).exists();
 }
 
 QString Theme::updateCheckUrl() const

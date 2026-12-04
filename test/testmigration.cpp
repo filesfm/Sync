@@ -102,7 +102,6 @@ private Q_SLOTS:
         _configFile.setMoveToTrash(true);
         _configFile.setPromptDeleteFiles(true);
         _configFile.setDeleteFilesThreshold(1);
-        _configFile.setMonoIcons(true);
         _configFile.setAutomaticLogDir(true);
         _configFile.setLogDir(_temporaryDir.path());
         _configFile.setLogDebug(true);
