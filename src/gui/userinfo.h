@@ -25,6 +25,7 @@
 namespace OCC {
 class AccountState;
 class JsonApiJob;
+class GetStorageDataJob;
 
 /**
  * @brief handles getting the user info and quota to display in the UI
@@ -88,6 +89,8 @@ private Q_SLOTS:
     void slotAccountStateChanged();
     void slotRequestFailed();
     void slotAvatarImage(const QImage &img);
+    void slotStorageDataReceived(qint64 usedBytes, qint64 quotaBytes);
+    void slotStorageDataError(const QString &errorString);
 
 Q_SIGNALS:
     void quotaUpdated(qint64 total, qint64 used);
@@ -106,6 +109,7 @@ private:
     QDateTime _lastInfoReceived; // the time at which the user info and quota was received last
     bool _active = false; // if we should check at regular interval (when the UI is visible)
     QPointer<JsonApiJob> _job; // the currently running job
+    QPointer<GetStorageDataJob> _storageDataJob; // the currently running storage data job
 };
 
 

@@ -19,6 +19,7 @@
 #include "networkjobs.h"
 #include "folderman.h"
 #include "creds/abstractcredentials.h"
+#include "getstoragedatajob.h"
 #include <theme.h>
 
 #include <QTimer>
@@ -102,6 +103,15 @@ void UserInfo::slotFetchInfo()
     connect(_job.data(), &JsonApiJob::jsonReceived, this, &UserInfo::slotUpdateLastInfo);
     connect(_job.data(), &AbstractNetworkJob::networkError, this, &UserInfo::slotRequestFailed);
     _job->start();
+
+    if (_storageDataJob) {
+        _storageDataJob->deleteLater();
+    }
+    _storageDataJob = new GetStorageDataJob(account, this);
+    _storageDataJob->setTimeout(20 * 1000);
+    connect(_storageDataJob.data(), &GetStorageDataJob::storageDataReceived, this, &UserInfo::slotStorageDataReceived);
+    connect(_storageDataJob.data(), &GetStorageDataJob::storageDataError, this, &UserInfo::slotStorageDataError);
+    _storageDataJob->start();
 }
 
 void UserInfo::slotUpdateLastInfo(const QJsonDocument &json)
@@ -127,16 +137,6 @@ void UserInfo::slotUpdateLastInfo(const QJsonDocument &json)
         account->setDavDisplayName(displayName);
     }
 
-    auto objQuota = objData.value("quota").toObject();
-    qint64 used = objQuota.value("used").toDouble();
-    qint64 total = objQuota.value("quota").toDouble();
-
-    if(_lastInfoReceived.isNull() || _lastQuotaUsedBytes != used || _lastQuotaTotalBytes != total) {
-        _lastQuotaUsedBytes = used;
-        _lastQuotaTotalBytes = total;
-        emit quotaUpdated(_lastQuotaTotalBytes, _lastQuotaUsedBytes);
-    }
-
     _jobRestartTimer.start(defaultIntervalT);
     _lastInfoReceived = QDateTime::currentDateTime();
 
@@ -156,6 +156,20 @@ void UserInfo::slotAvatarImage(const QImage &img)
     _accountState->account()->setAvatar(img);
 
     emit fetchedLastInfo(this);
+}
+
+void UserInfo::slotStorageDataReceived(qint64 usedBytes, qint64 quotaBytes)
+{
+    if (_lastQuotaUsedBytes != usedBytes || _lastQuotaTotalBytes != quotaBytes) {
+        _lastQuotaUsedBytes = usedBytes;
+        _lastQuotaTotalBytes = quotaBytes;
+        emit quotaUpdated(_lastQuotaTotalBytes, _lastQuotaUsedBytes);
+    }
+}
+
+void UserInfo::slotStorageDataError(const QString &errorString)
+{
+    qInfo() << "Failed to fetch storage data:" << errorString;
 }
 
 } // namespace OCC
