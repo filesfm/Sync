@@ -134,6 +134,8 @@ set(client_SRCS
     sharee.cpp
     sslbutton.h
     sslbutton.cpp
+    switchstyle.h
+    switchstyle.cpp
     sslerrordialog.h
     sslerrordialog.cpp
     syncrunfilelog.h

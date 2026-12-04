@@ -24,6 +24,7 @@
 
 #include "application.h"
 #include "cocoainitializer.h"
+#include "switchstyle.h"
 #include "theme.h"
 #include "common/utility.h"
 
@@ -105,6 +106,8 @@ int main(int argc, char **argv)
     if (!widgetsStyle.isEmpty()) {
         QApplication::setStyle(QStyleFactory::create(widgetsStyle));
     }
+
+    QApplication::setStyle(new OCC::SwitchStyle(QApplication::style()->objectName()));
 
 #ifdef Q_OS_MACOS
     // The macOS palette gives tooltips black text on a translucent dark background in dark mode,
