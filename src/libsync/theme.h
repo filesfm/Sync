@@ -16,6 +16,12 @@
 #include <QPalette>
 #include <QGuiApplication>
 
+#include <optional>
+
+#ifdef USE_FDO_NOTIFICATIONS
+class QDBusVariant;
+#endif
+
 class QString;
 class QObject;
 class QPixmap;
@@ -644,7 +650,14 @@ Q_SIGNALS:
     void vfsEnabledChanged();
     void startLoginFlowAutomaticallyChanged();
 
+#ifdef USE_FDO_NOTIFICATIONS
+private Q_SLOTS:
+    void slotPortalColorSchemeChanged(const QString &settingNamespace, const QString &key, const QDBusVariant &value);
+
 private:
+#else
+private:
+#endif
     Theme(Theme const &);
     Theme &operator=(Theme const &);
 
@@ -652,8 +665,15 @@ private:
 
     void updateMultipleOverrideServers();
     void connectToPaletteSignal() const;
-#if defined(Q_OS_WIN)
-    QPalette reserveDarkPalette; // Windows 11 button and window dark colours
+#if defined(Q_OS_WIN) || defined(USE_FDO_NOTIFICATIONS)
+    QPalette reserveDarkPalette; // hand-built dark palette for platforms without native dark-palette support
+#endif
+#ifdef USE_FDO_NOTIFICATIONS
+    void connectToPortalColorScheme() const;
+    [[nodiscard]] std::optional<bool> portalDarkMode() const;
+    mutable bool _portalColorSchemeConnected = false;
+    mutable std::optional<bool> _portalDarkModeCache;
+    QPalette _defaultPalette;
 #endif
 
     static Theme *_instance;

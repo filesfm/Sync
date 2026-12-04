@@ -312,6 +312,12 @@ if(Inotify_FOUND)
     target_link_libraries(nextcloudsync PUBLIC ${Inotify_LIBRARIES})
 endif()
 
+if(UNIX AND NOT APPLE)
+    find_package(Qt${QT_MAJOR_VERSION} ${REQUIRED_QT_VERSION} COMPONENTS DBus)
+    target_link_libraries(nextcloudsync PUBLIC Qt::DBus)
+    target_compile_definitions(nextcloudsync PUBLIC "USE_FDO_NOTIFICATIONS")
+endif()
+
 GENERATE_EXPORT_HEADER( nextcloudsync
 	BASE_NAME nextcloudsync
 	EXPORT_MACRO_NAME OWNCLOUDSYNC_EXPORT

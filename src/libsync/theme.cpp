@@ -33,6 +33,15 @@
 #include "theme_mac.h"
 #endif
 
+#ifdef USE_FDO_NOTIFICATIONS
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#define PORTAL_SERVICE "org.freedesktop.portal.Desktop"
+#define PORTAL_PATH "/org/freedesktop/portal/desktop"
+#define PORTAL_SETTINGS_IFACE "org.freedesktop.portal.Settings"
+#endif
+
 #include "nextcloudtheme.h"
 
 #ifdef THEME_INCLUDE
@@ -409,7 +418,10 @@ QString Theme::hidpiFileName(const QString &iconName, const QColor &backgroundCo
 Theme::Theme()
     : QObject(nullptr)
 {
-#if defined(Q_OS_WIN)
+#ifdef USE_FDO_NOTIFICATIONS
+    _defaultPalette = QGuiApplication::palette();
+#endif
+#if defined(Q_OS_WIN) || defined(USE_FDO_NOTIFICATIONS)
     // Windows does not provide a dark theme for Win32 apps so let's come up with a palette
     // Credit to https://github.com/Jorgen-VikingGod/Qt-Frameless-Window-DarkStyle
     reserveDarkPalette.setColor(QPalette::WindowText, Qt::white);
@@ -1047,6 +1059,86 @@ void Theme::connectToPaletteSignal() const
     }
 }
 
+#ifdef USE_FDO_NOTIFICATIONS
+void Theme::connectToPortalColorScheme() const
+{
+    if (_portalColorSchemeConnected) {
+        return;
+    }
+    _portalColorSchemeConnected = true;
+
+    QDBusConnection::sessionBus().connect(
+        QStringLiteral(PORTAL_SERVICE),
+        QStringLiteral(PORTAL_PATH),
+        QStringLiteral(PORTAL_SETTINGS_IFACE),
+        QStringLiteral("SettingChanged"),
+        const_cast<Theme *>(this),
+        SLOT(slotPortalColorSchemeChanged(QString,QString,QDBusVariant)));
+
+    connect(this, &Theme::darkModeChanged, this, &Theme::systemPaletteHasChanged,
+            static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::UniqueConnection));
+}
+
+void Theme::slotPortalColorSchemeChanged(const QString &settingNamespace, const QString &key, const QDBusVariant &value)
+{
+    if (settingNamespace != QLatin1String("org.freedesktop.appearance") || key != QLatin1String("color-scheme")) {
+        return;
+    }
+
+    QVariant unwrapped = value.variant();
+    while (unwrapped.canConvert<QDBusVariant>()) {
+        unwrapped = unwrapped.value<QDBusVariant>().variant();
+    }
+
+    bool ok = false;
+    const auto scheme = unwrapped.toUInt(&ok);
+    if (!ok) {
+        return;
+    }
+
+    const auto wasDark = _portalDarkModeCache;
+    _portalDarkModeCache = (scheme == 1);
+    if (wasDark != _portalDarkModeCache) {
+        emit darkModeChanged();
+    }
+}
+
+std::optional<bool> Theme::portalDarkMode() const
+{
+    connectToPortalColorScheme();
+
+    if (_portalDarkModeCache.has_value()) {
+        return _portalDarkModeCache;
+    }
+
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        QStringLiteral(PORTAL_SERVICE),
+        QStringLiteral(PORTAL_PATH),
+        QStringLiteral(PORTAL_SETTINGS_IFACE),
+        QStringLiteral("Read"));
+    call << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("color-scheme");
+
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 500);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+        return std::nullopt;
+    }
+
+    QVariant unwrapped = reply.arguments().constFirst();
+    while (unwrapped.canConvert<QDBusVariant>()) {
+        unwrapped = unwrapped.value<QDBusVariant>().variant();
+    }
+
+    bool ok = false;
+    const auto scheme = unwrapped.toUInt(&ok);
+    if (!ok) {
+        return std::nullopt;
+    }
+
+    _portalDarkModeCache = (scheme == 1);
+    return _portalDarkModeCache;
+}
+#endif
+
 QVariantMap Theme::systemPalette() const
 {
     auto systemPalette = QGuiApplication::palette();
@@ -1054,6 +1146,11 @@ QVariantMap Theme::systemPalette() const
     if (darkMode() && !isWindows11OrGreater()) {
         systemPalette = reserveDarkPalette;
         qApp->setPalette(reserveDarkPalette);
+    }
+#elif defined(USE_FDO_NOTIFICATIONS)
+    if (qGuiApp->styleHints()->colorScheme() == Qt::ColorScheme::Unknown) {
+        systemPalette = darkMode() ? reserveDarkPalette : _defaultPalette;
+        qApp->setPalette(systemPalette);
     }
 #else
 
@@ -1086,7 +1183,7 @@ QVariantMap Theme::systemPalette() const
 bool Theme::darkMode() const
 {
     connectToPaletteSignal();
-    const auto isDarkFromStyle = [] {
+    const auto isDarkFromStyle = [this] {
         switch (qGuiApp->styleHints()->colorScheme())
         {
         case Qt::ColorScheme::Dark:
@@ -1094,6 +1191,11 @@ bool Theme::darkMode() const
         case Qt::ColorScheme::Light:
             return false;
         case Qt::ColorScheme::Unknown:
+#ifdef USE_FDO_NOTIFICATIONS
+            if (const auto portalPreference = portalDarkMode(); portalPreference.has_value()) {
+                return *portalPreference;
+            }
+#endif
             return Theme::isDarkColor(QGuiApplication::palette().window().color());
         }
 
@@ -1168,6 +1270,10 @@ void Theme::systemPaletteHasChanged()
 #ifdef Q_OS_WIN
     if (darkMode() && !isWindows11OrGreater()) {
         qApp->setPalette(reserveDarkPalette);
+    }
+#elif defined(USE_FDO_NOTIFICATIONS)
+    if (qGuiApp->styleHints()->colorScheme() == Qt::ColorScheme::Unknown) {
+        qApp->setPalette(darkMode() ? reserveDarkPalette : _defaultPalette);
     }
 #endif
 }
