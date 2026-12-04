@@ -12,7 +12,7 @@
 
 Q_LOGGING_CATEGORY(lcLogUploader, "nextcloud.sync.loguploader", QtInfoMsg)
 
-static const QString logUploadEndpoint = QStringLiteral("https://files.fm/new/api/log/upload.php");
+static const QString logUploadEndpoint = QStringLiteral("https://api.files.fm/new/api/log/upload.php");
 
 LogUploader::LogUploader(QObject *parent)
     : QObject(parent)
