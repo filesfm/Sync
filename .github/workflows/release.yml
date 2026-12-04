@@ -1068,12 +1068,12 @@ jobs:
       # of Qt/vcpkg/KDE Frameworks, and windows-2022 runners don't ship
       # it. Installed via MSYS2 (preinstalled at C:\msys64 on this
       # image) since no vcpkg/choco port exists. IcoTool_EXECUTABLE is
-      # passed directly to CMake below rather than adding mingw64\bin to
+      # passed directly to CMake below rather than adding ucrt64\bin to
       # PATH, to avoid its gcc/ld shadowing the MSVC toolchain.
       - name: Install icoutils (icotool) via MSYS2
         shell: pwsh
         run: |
-          & C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-icoutils
+          & C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-icoutils
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # windows-2022 runners ship WiX Toolset v3.x preinstalled but don't
@@ -1122,7 +1122,7 @@ jobs:
             -DAPPLICATION_UPDATE_URL="$env:UPDATE_URL" `
             -DBUILD_WIN_MSI=ON `
             -DECM_FIND_MODULE_DIR="$env:DEPS_PREFIX\share\ECM\find-modules" `
-            -DIcoTool_EXECUTABLE="C:\msys64\mingw64\bin\icotool.exe" `
+            -DIcoTool_EXECUTABLE="C:\msys64\ucrt64\bin\icotool.exe" `
             -DMIRALL_VERSION_BUILD="$env:GITHUB_RUN_NUMBER" `
             -DMIRALL_VERSION_SUFFIX=""
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -1480,7 +1480,7 @@ jobs:
       - name: Install icoutils (icotool) via MSYS2
         shell: pwsh
         run: |
-          & C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-icoutils
+          & C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-icoutils
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install WiX Toolset 3.14.1 (ARM64-capable) via NuGet
@@ -1528,7 +1528,7 @@ jobs:
             -DAPPLICATION_UPDATE_URL="$env:UPDATE_URL" `
             -DBUILD_WIN_MSI=ON `
             -DECM_FIND_MODULE_DIR="$env:DEPS_PREFIX\share\ECM\find-modules" `
-            -DIcoTool_EXECUTABLE="C:\msys64\mingw64\bin\icotool.exe" `
+            -DIcoTool_EXECUTABLE="C:\msys64\ucrt64\bin\icotool.exe" `
             -DMIRALL_VERSION_BUILD="$env:GITHUB_RUN_NUMBER" `
             -DMIRALL_VERSION_SUFFIX=""
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
