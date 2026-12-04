@@ -70,7 +70,8 @@ ScrollView {
         highlight: Rectangle {
             id: activityHover
             anchors.fill: activityList.currentItem
-            color: palette.highlight
+            // The light highlight would hide the light text of dark mode: use a subtle one there
+            color: Style.darkMode ? Qt.rgba(1, 1, 1, 0.1) : palette.highlight
             radius: Style.mediumRoundedButtonRadius
             visible: activityList.activeFocus
         }
