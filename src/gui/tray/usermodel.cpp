@@ -19,6 +19,8 @@
 #include "tray/talkreply.h"
 #include "userstatusconnector.h"
 
+#include <QDateTime>
+#include <QHash>
 #include <QIcon>
 #include <QMessageBox>
 #include <QSvgRenderer>
@@ -1701,6 +1703,28 @@ int UserModel::findUserIdForAccount(AccountState *account) const
 }
 /*-------------------------------------------------------------------------------------*/
 
+namespace {
+    constexpr qint64 avatarCacheValidityMs = 5 * 60 * 1000;
+
+    struct CachedAvatar
+    {
+        QImage image;
+        QDateTime fetchedAt;
+    };
+
+    QHash<QString, CachedAvatar> &avatarImageCache()
+    {
+        static QHash<QString, CachedAvatar> cache;
+        return cache;
+    }
+
+    QHash<QString, QImage> &fallbackIconCache()
+    {
+        static QHash<QString, QImage> cache;
+        return cache;
+    }
+}
+
 class ImageResponse : public QQuickImageResponse
 {
 public:
@@ -1709,11 +1733,16 @@ public:
         Q_UNUSED(pool)
 
         const auto makeIcon = [](const QString &path) {
+            if (const auto it = fallbackIconCache().constFind(path); it != fallbackIconCache().constEnd()) {
+                return it.value();
+            }
+
             QImage image(128, 128, QImage::Format_ARGB32);
             image.fill(Qt::GlobalColor::transparent);
             QPainter painter(&image);
             QSvgRenderer renderer(path);
             renderer.render(&painter);
+            fallbackIconCache().insert(path, image);
             return image;
         };
 
@@ -1741,13 +1770,26 @@ public:
 
             const auto account = accountState->account();
             const auto qnam = account->networkAccessManager();
+            const auto cacheKey = id + QLatin1Char('@') + QString::number(requestedSize.width());
 
-            QMetaObject::invokeMethod(qnam, [this, requestedSize, avatarUserId, account]() {
+            QMetaObject::invokeMethod(qnam, [this, requestedSize, avatarUserId, account, cacheKey]() {
+                auto &cache = avatarImageCache();
+                if (const auto it = cache.constFind(cacheKey); it != cache.constEnd()
+                    && it->fetchedAt.msecsTo(QDateTime::currentDateTime()) < avatarCacheValidityMs) {
+                    const auto cachedImage = it->image;
+                    QMetaObject::invokeMethod(this, [this, cachedImage] {
+                        handleDone(cachedImage);
+                    });
+                    return;
+                }
+
                 const auto avatarSize = requestedSize.width() > 0 ? requestedSize.width() : 64;
                 const auto avatarJob = new AvatarJob(account, avatarUserId, avatarSize);
-                connect(avatarJob, &AvatarJob::avatarPixmap, this, [&](const QImage &avatarImg) {
-                    QMetaObject::invokeMethod(this, [this, avatarImg] {
-                        handleDone(AvatarJob::makeCircularAvatar(avatarImg));
+                connect(avatarJob, &AvatarJob::avatarPixmap, this, [this, cacheKey](const QImage &avatarImg) {
+                    const auto circularAvatar = AvatarJob::makeCircularAvatar(avatarImg);
+                    avatarImageCache().insert(cacheKey, {circularAvatar, QDateTime::currentDateTime()});
+                    QMetaObject::invokeMethod(this, [this, circularAvatar] {
+                        handleDone(circularAvatar);
                     });
                 });
                 avatarJob->start();

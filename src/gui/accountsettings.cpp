@@ -1657,6 +1657,9 @@ bool AccountSettings::event(QEvent *e)
         _userInfo.setActive(isVisible());
     }
     if (e->type() == QEvent::Show) {
+        if (_userInfo.lastQuotaTotalBytes() > 0) {
+            slotUpdateQuota(_userInfo.lastQuotaTotalBytes(), _userInfo.lastQuotaUsedBytes());
+        }
         // Expand the folder automatically only if there's only one, see #4283
         // The 2 is 1 folder + 1 'add folder' button
         if (_model->rowCount() <= 2) {
