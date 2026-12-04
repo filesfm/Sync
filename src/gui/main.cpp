@@ -35,6 +35,7 @@
 #include <QMessageBox>
 #include <QDebug>
 #include <QQuickStyle>
+#include <QStyleHints>
 #include <QStyle>
 #include <QStyleFactory>
 #include <QQuickWindow>
@@ -104,6 +105,20 @@ int main(int argc, char **argv)
     if (!widgetsStyle.isEmpty()) {
         QApplication::setStyle(QStyleFactory::create(widgetsStyle));
     }
+
+#ifdef Q_OS_MACOS
+    // The macOS palette gives tooltips black text on a translucent dark background in dark mode,
+    // which cannot be read. Set only the tooltip roles, so all other roles keep following the system theme.
+    const auto applyToolTipPalette = [] {
+        const auto dark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+        auto palette = QGuiApplication::palette();
+        palette.setColor(QPalette::ToolTipBase, dark ? QColor(0x32, 0x32, 0x32) : QColor(Qt::white));
+        palette.setColor(QPalette::ToolTipText, dark ? QColor(Qt::white) : QColor(Qt::black));
+        QGuiApplication::setPalette(palette);
+    };
+    applyToolTipPalette();
+    QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, &app, applyToolTipPalette);
+#endif
 
 #ifndef Q_OS_WIN
     signal(SIGPIPE, SIG_IGN);
