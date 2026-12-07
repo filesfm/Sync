@@ -13,7 +13,7 @@
 #include <QUrlQuery>
 
 // API base URL
-static const QString lockAPIEndpoint = "http://api.files.fm/api/file/lock.php";
+static const QString lockAPIEndpoint = "https://api.files.fm/api/file/lock.php";
 
 Messaging::Messaging()
     : _lastCheckTmst(QDateTime::currentSecsSinceEpoch())
@@ -43,14 +43,18 @@ void Messaging::sendUnlockRequest(const QStringList &filePaths)
     QUrl url(lockAPIEndpoint);
     QUrlQuery query;
     query.addQueryItem("action", "request_unlock_file_to_user");
-    query.addQueryItem("user", _user);
-    query.addQueryItem("user_access_token", _token);
     for (const QString &filePath : filePaths) {
         query.addQueryItem("file_paths[]", filePath);
     }
     url.setQuery(query);
+
+    QUrlQuery body;
+    body.addQueryItem("user", _user);
+    body.addQueryItem("user_access_token", _token);
+
     QNetworkRequest request(url);
-    QNetworkReply *reply = manager->get(request);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
+    QNetworkReply *reply = manager->post(request, body.toString(QUrl::FullyEncoded).toUtf8());
     connect(reply, &QNetworkReply::finished, this, [reply, manager]() {
         if (reply->error() != QNetworkReply::NoError) {
             qWarning() << "Unlock request failed:" << reply->errorString();
@@ -86,12 +90,16 @@ void Messaging::pollUnlockMessages()
     QUrl url(lockAPIEndpoint);
     QUrlQuery query;
     query.addQueryItem("action", "get_unlock_messages");
-    query.addQueryItem("user", _user);
-    query.addQueryItem("user_access_token", _token);
     query.addQueryItem("last_check_tmst", QString::number(_lastCheckTmst));
     url.setQuery(query);
+
+    QUrlQuery body;
+    body.addQueryItem("user", _user);
+    body.addQueryItem("user_access_token", _token);
+
     QNetworkRequest request(url);
-    QNetworkReply *reply = manager->get(request);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
+    QNetworkReply *reply = manager->post(request, body.toString(QUrl::FullyEncoded).toUtf8());
     connect(reply, &QNetworkReply::finished, this, [this, reply, manager]() {
         handleNetworkReply(reply);
         manager->deleteLater();

@@ -69,12 +69,15 @@ void LockFileJob::start()
 
     QUrl url("https://api.files.fm/api/file/lock.php");
     QUrlQuery query;
-    query.addQueryItem("user", _account->credentials()->user());
-    query.addQueryItem("user_access_token", _account->credentials()->password());
     query.addQueryItem("action", action);
     query.addQueryItem("file_paths[]", path());
     url.setQuery(query);
-    sendRequest("GET", url, request);
+
+    QUrlQuery body;
+    body.addQueryItem("user", _account->credentials()->user());
+    body.addQueryItem("user_access_token", _account->credentials()->password());
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
+    sendRequest("POST", url, request, body.toString(QUrl::FullyEncoded).toUtf8());
 
     AbstractNetworkJob::start();
 }
