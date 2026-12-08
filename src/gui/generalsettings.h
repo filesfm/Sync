@@ -59,7 +59,6 @@ private slots:
     void updatePollIntervalVisibility();
 #if defined(BUILD_UPDATER)
     void slotUpdateInfo();
-    void slotUpdateCheckNow();
 #endif
 
 protected:

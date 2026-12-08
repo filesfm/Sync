@@ -220,14 +220,6 @@ void GeneralSettings::slotUpdateInfo()
         return;
     }
 
-    if (updater) {
-        connect(_ui->updateButton,
-                &QAbstractButton::clicked,
-                this,
-                &GeneralSettings::slotUpdateCheckNow,
-                Qt::UniqueConnection);
-    }
-
     // Note: the sparkle-updater is not an OCUpdater
     const auto ocupdater = qobject_cast<OCUpdater *>(updater);
     if (ocupdater) {
@@ -243,40 +235,14 @@ void GeneralSettings::slotUpdateInfo()
         });
         _ui->updateStateLabel->setText(status);
         _ui->restartButton->setVisible(ocupdater->downloadState() == OCUpdater::DownloadComplete);
-        _ui->updateButton->setEnabled(ocupdater->downloadState() != OCUpdater::CheckingServer &&
-                                      ocupdater->downloadState() != OCUpdater::Downloading &&
-                                      ocupdater->downloadState() != OCUpdater::DownloadComplete);
     }
 #if defined(Q_OS_MAC) && defined(HAVE_SPARKLE)
     else if (const auto sparkleUpdater = qobject_cast<SparkleUpdater *>(updater)) {
         connect(sparkleUpdater, &SparkleUpdater::statusChanged, this, &GeneralSettings::slotUpdateInfo, Qt::UniqueConnection);
         _ui->updateStateLabel->setText(sparkleUpdater->statusString());
         _ui->restartButton->setVisible(false);
-
-        const auto updaterState = sparkleUpdater->state();
-        const auto enableUpdateButton = updaterState == SparkleUpdater::State::Idle ||
-                                        updaterState == SparkleUpdater::State::Unknown;
-        _ui->updateButton->setEnabled(enableUpdateButton);
     }
 #endif
-}
-
-void GeneralSettings::slotUpdateCheckNow()
-{
-#if defined(Q_OS_MAC) && defined(HAVE_SPARKLE)
-    auto *updater = qobject_cast<SparkleUpdater *>(Updater::instance());
-#else
-    auto *updater = qobject_cast<OCUpdater *>(Updater::instance());
-#endif
-    if (ConfigFile().skipUpdateCheck()) {
-        updater = nullptr; // don't show update info if updates are disabled
-    }
-
-    if (updater) {
-        _ui->updateButton->setEnabled(false);
-
-        updater->checkForUpdate();
-    }
 }
 
 #endif // defined(BUILD_UPDATER)

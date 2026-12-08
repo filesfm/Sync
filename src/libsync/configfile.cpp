@@ -656,7 +656,7 @@ chrono::milliseconds ConfigFile::updateCheckInterval(const QString &connectionGr
     QSettings settings(configFile(), QSettings::IniFormat);
     settings.beginGroup(groupName);
 
-    auto defaultInterval = chrono::hours(10);
+    auto defaultInterval = chrono::hours(1);
     auto interval = millisecondsValue(settings, updateCheckIntervalC, defaultInterval);
 
     auto minInterval = chrono::minutes(5);
