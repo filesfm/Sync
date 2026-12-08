@@ -55,8 +55,6 @@ private slots:
     void slotUploadLogs();
     void loadMiscSettings();
     void slotShowLegalNotice();
-    void slotRemotePollIntervalChanged(int seconds);
-    void updatePollIntervalVisibility();
 #if defined(BUILD_UPDATER)
     void slotUpdateInfo();
 #endif

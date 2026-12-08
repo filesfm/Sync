@@ -83,8 +83,6 @@ GeneralSettings::GeneralSettings(QWidget *parent)
 {
     _ui->setupUi(this);
 
-    updatePollIntervalVisibility();
-
     connect(_ui->showInExplorerNavigationPaneCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::slotShowInExplorerNavigationPane);
 
     // Rename 'Explorer' appropriately on non-Windows
@@ -135,8 +133,7 @@ GeneralSettings::GeneralSettings(QWidget *parent)
     connect(_ui->stopExistingFolderNowBigSyncCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->newExternalStorage, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->moveFilesToTrashCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
-    connect(_ui->remotePollIntervalSpinBox, &QSpinBox::valueChanged, this, &GeneralSettings::slotRemotePollIntervalChanged);
-    
+
 #ifndef WITH_CRASHREPORTER
     _ui->crashreporterCheckBox->setVisible(false);
 #endif
@@ -203,10 +200,6 @@ void GeneralSettings::loadMiscSettings()
     _ui->stopExistingFolderNowBigSyncCheckBox->setEnabled(_ui->existingFolderLimitCheckBox->isChecked());
     _ui->stopExistingFolderNowBigSyncCheckBox->setChecked(_ui->existingFolderLimitCheckBox->isChecked() && cfgFile.stopSyncingExistingFoldersOverLimit());
     _ui->newExternalStorage->setChecked(cfgFile.confirmExternalStorage());
-
-    const auto interval = cfgFile.remotePollInterval();
-    _ui->remotePollIntervalSpinBox->setValue(static_cast<int>(interval.count() / 1000));
-    updatePollIntervalVisibility(); 
 }
 
 #if defined(BUILD_UPDATER)
@@ -389,32 +382,5 @@ void GeneralSettings::customizeStyle()
 #endif
 }
 
-void GeneralSettings::slotRemotePollIntervalChanged(int seconds) 
-{
-    if (_currentlyLoading) {
-        return;
-    }
-
-    ConfigFile cfgFile;
-    std::chrono::milliseconds interval(seconds * 1000);
-    cfgFile.setRemotePollInterval(interval);
-}
-
-void GeneralSettings::updatePollIntervalVisibility() 
-{
-    const auto accounts = AccountManager::instance()->accounts();
-    const auto pushAvailable = std::any_of(accounts.cbegin(), accounts.cend(), [](const AccountStatePtr &accountState) -> bool {
-        if (!accountState) {
-            return false;
-        }
-        const auto accountPtr = accountState->account();
-        if (!accountPtr) {
-            return false;
-        }
-        return accountPtr->capabilities().availablePushNotifications().testFlag(PushNotificationType::Files);
-    });
-
-    _ui->horizontalLayoutWidget_remotePollInterval->setVisible(!pushAvailable);
-}
 
 } // namespace OCC
