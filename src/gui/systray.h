@@ -86,9 +86,6 @@ public:
     enum class WindowPosition { Default, Center };
     Q_ENUM(WindowPosition);
 
-    enum class FileDetailsPage { Activity, Sharing };
-    Q_ENUM(FileDetailsPage);
-
     Q_REQUIRED_RESULT QString windowTitle() const;
     Q_REQUIRED_RESULT bool useNormalWindow() const;
 
@@ -97,8 +94,6 @@ public:
     Q_REQUIRED_RESULT bool isOpen() const;
 
     [[nodiscard]] bool enableAddAccount() const;
-
-    bool raiseDialogs();
 
     [[nodiscard]] QQmlApplicationEngine* trayEngine() const;
 
@@ -109,8 +104,6 @@ signals:
     void openHelp();
     void shutdown();
 
-    void showFileDetailsPage(const QString &fileLocalPath, const OCC::Systray::FileDetailsPage page);
-    void showFileDetails(OCC::AccountState *accountState, const QString &localPath, const OCC::Systray::FileDetailsPage fileDetailsPage);
     void sendChatMessage(const QString &token, const QString &message, const QString &replyTo);
     void showErrorMessageDialog(const QString &error);
 
@@ -152,11 +145,6 @@ public slots:
     void setSyncIsPaused(const bool syncIsPaused);
     void setIsOpen(const bool isOpen);
 
-    void createShareDialog(const QString &localPath);
-    void createFileActivityDialog(const QString &localPath);
-
-    void presentShareViewInTray(const QString &localPath);
-
 private slots:
     void slotUpdateSyncPausedState();
     void slotUnpauseAllFolders();
@@ -164,15 +152,12 @@ private slots:
     void slotSyncFoldersChanged(const OCC::Folder::Map &foldeMap);
 
 private:
-    // Argument allows user to specify a specific dialog to be raised
-    bool raiseFileDetailDialogs(const QString &localPath = {});
     void setPauseOnAllFoldersHelper(bool pause);
 
     static Systray *_instance;
     Systray();
 
     void setupContextMenu();
-    void createFileDetailsDialog(const QString &localPath);
 
     [[nodiscard]] QScreen *currentScreen() const;
     [[nodiscard]] QRect currentScreenRect() const;
@@ -198,7 +183,6 @@ private:
     QSet<qlonglong> _callsAlreadyNotified;
     QPointer<QObject> _editFileLocallyLoadingDialog;
     QPointer<QObject> _encryptionTokenDiscoveryDialog;
-    QVector<QQuickWindow*> _fileDetailDialogs;
 
     QStringListModel _fakeActivityModel;
 };

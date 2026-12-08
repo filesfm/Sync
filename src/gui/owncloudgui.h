@@ -34,15 +34,9 @@ namespace OCC {
 class Folder;
 
 class SettingsDialog;
-class ShareDialog;
 class Application;
 class LogBrowser;
 class AccountState;
-
-enum class ShareDialogStartPage {
-    UsersAndGroups,
-    PublicLinks,
-};
 
 /**
  * @brief The ownCloudGui class
@@ -95,14 +89,6 @@ public slots:
     void slotNeedToAcceptTermsOfService(const OCC::AccountPtr &account,
                                         OCC::AccountState::State state);
 
-    /**
-     * Open a share dialog for a file or folder.
-     *
-     * localPath is the absolute local path to it (so not relative
-     * to the folder).
-     */
-    void slotShowShareDialog(const QString &localPath) const;
-    void slotShowFileActivityDialog(const QString &localPath) const;
     void slotNewAccountWizard();
 
 private slots:

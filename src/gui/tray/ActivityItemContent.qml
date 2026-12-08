@@ -144,26 +144,6 @@ RowLayout {
                 spacing: Style.extraSmallSpacing
 
                 Button {
-                    id: fileDetailsButton
-
-                    width: Style.activityListButtonWidth
-                    height: Style.activityListButtonHeight
-
-                    icon.source: "image://svgimage-custom-color/more.svg/" + palette.buttonText
-                    icon.width: Style.activityListButtonIconSize
-                    icon.height: Style.activityListButtonIconSize
-
-                    ToolTip {
-                        text: qsTr("Open file details")
-                        visible: parent.hovered
-                    }
-
-                    display: Button.IconOnly
-                    visible: model.showFileDetails
-                    onClicked: Systray.presentShareViewInTray(model.openablePath)
-                }
-
-                Button {
                     id: dismissActionButton
 
                     width: Style.activityListButtonWidth

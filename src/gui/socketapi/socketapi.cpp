@@ -524,12 +524,6 @@ void SocketApi::broadcastMessage(const QString &msg, bool doWait)
     }
 }
 
-void SocketApi::processFileActivityRequest(const QString &localFile)
-{
-    const auto fileData = FileData::get(localFile);
-    emit fileActivityCommandReceived(fileData.localPath);
-}
-
 void SocketApi::processEncryptRequest(const QString &localFile)
 {
     Q_ASSERT(QFileInfo(localFile).isDir());
@@ -586,54 +580,6 @@ void SocketApi::processEncryptRequest(const QString &localFile)
     job->start();
 }
 
-void SocketApi::processShareRequest(const QString &localFile, SocketListener *listener)
-{
-    auto theme = Theme::instance();
-
-    auto fileData = FileData::get(localFile);
-    auto shareFolder = fileData.folder;
-    if (!shareFolder) {
-        const QString message = QLatin1String("SHARE:NOP:") + QDir::toNativeSeparators(localFile);
-        // files that are not within a sync folder are not synced.
-        listener->sendMessage(message);
-    } else if (!shareFolder->accountState()->isConnected()) {
-        const QString message = QLatin1String("SHARE:NOTCONNECTED:") + QDir::toNativeSeparators(localFile);
-        // if the folder isn't connected, don't open the share dialog
-        listener->sendMessage(message);
-    } else if (!theme->linkSharing() && (!theme->userGroupSharing() || shareFolder->accountState()->account()->serverVersionInt() < Account::makeServerVersion(8, 2, 0))) {
-        const QString message = QLatin1String("SHARE:NOP:") + QDir::toNativeSeparators(localFile);
-        listener->sendMessage(message);
-    } else {
-        // If the file doesn't have a journal record, it might not be uploaded yet
-        if (!fileData.journalRecord().isValid()) {
-            const QString message = QLatin1String("SHARE:NOTSYNCED:") + QDir::toNativeSeparators(localFile);
-            listener->sendMessage(message);
-            return;
-        }
-
-        if (!fileData.journalRecord().e2eMangledName().isEmpty()) {
-            // we can not share an encrypted file or a subfolder under encrypted root foolder
-            const QString message = QLatin1String("SHARE:NOP:") + QDir::toNativeSeparators(localFile);
-            listener->sendMessage(message);
-            return;
-        }
-
-        auto &remotePath = fileData.serverRelativePath;
-
-        // Can't share root folder
-        if (remotePath == "/") {
-            const QString message = QLatin1String("SHARE:CANNOTSHAREROOT:") + QDir::toNativeSeparators(localFile);
-            listener->sendMessage(message);
-            return;
-        }
-
-        const QString message = QLatin1String("SHARE:OK:") + QDir::toNativeSeparators(localFile);
-        listener->sendMessage(message);
-
-        emit shareCommandReceived(fileData.localPath);
-    }
-}
-
 void SocketApi::processLeaveShareRequest(const QString &localFile, SocketListener *listener)
 {
     Q_UNUSED(listener)
@@ -684,22 +630,10 @@ void SocketApi::command_RETRIEVE_FILE_STATUS(const QString &argument, SocketList
     listener->sendMessage(message);
 }
 
-void SocketApi::command_SHARE(const QString &localFile, SocketListener *listener)
-{
-    processShareRequest(localFile, listener);
-}
-
 // void SocketApi::command_LEAVESHARE(const QString &localFile, SocketListener *listener)
 // {
 //     processLeaveShareRequest(localFile, listener);
 // }
-
-void SocketApi::command_ACTIVITY(const QString &localFile, SocketListener *listener)
-{
-    Q_UNUSED(listener);
-
-    processFileActivityRequest(localFile);
-}
 
 void SocketApi::command_ENCRYPT(const QString &localFile, SocketListener *listener)
 {
@@ -711,12 +645,6 @@ void SocketApi::command_ENCRYPT(const QString &localFile, SocketListener *listen
 void SocketApi::command_VERSION(const QString &, SocketListener *listener)
 {
     listener->sendMessage(QLatin1String("VERSION:" MIRALL_VERSION_STRING ":" MIRALL_SOCKET_API_VERSION));
-}
-
-void SocketApi::command_SHARE_MENU_TITLE(const QString &, SocketListener *listener)
-{
-    //listener->sendMessage(QLatin1String("SHARE_MENU_TITLE:") + tr("Share with %1", "parameter is Nextcloud").arg(Theme::instance()->appNameGUI()));
-    listener->sendMessage(QLatin1String("SHARE_MENU_TITLE:") + Theme::instance()->appNameGUI());
 }
 
 void SocketApi::command_EDIT(const QString &localFile, SocketListener *listener)
@@ -900,7 +828,6 @@ void SocketApi::command_COPY_SECUREFILEDROP_LINK(const QString &localFile, Socke
     const auto account = fileData.folder->accountState()->account();
     const auto getOrCreatePublicLinkShareJob = new GetOrCreatePublicLinkShare(account, fileData.serverRelativePath, true, this);
     connect(getOrCreatePublicLinkShareJob, &GetOrCreatePublicLinkShare::done, this, [](const QString &url) { copyUrlToClipboard(url); });
-    connect(getOrCreatePublicLinkShareJob, &GetOrCreatePublicLinkShare::error, this, [=]() { emit shareCommandReceived(fileData.localPath); });
     getOrCreatePublicLinkShareJob->run();
 }
 
@@ -1209,9 +1136,7 @@ void OCC::SocketApi::openPrivateLink(const QString &link)
 
 void SocketApi::command_GET_STRINGS(const QString &argument, SocketListener *listener)
 {
-    static std::array<std::pair<const char *, QString>, 6> strings { {
-        { "SHARE_MENU_TITLE", tr("Share options") },
-        { "FILE_ACTIVITY_MENU_TITLE", tr("Activity") },
+    static std::array<std::pair<const char *, QString>, 4> strings { {
         { "CONTEXT_MENU_TITLE", Theme::instance()->appNameGUI() },
         { "COPY_PRIVATE_LINK_MENU_TITLE", tr("Copy private link to clipboard") },
         { "EMAIL_PRIVATE_LINK_MENU_TITLE", tr("Send private link by email …") },
@@ -1242,11 +1167,6 @@ void SocketApi::sendSharingContextMenuOptions(const FileData &fileData, SocketLi
     // if (record._isShared && !record._sharedByMe) {
     //     listener->sendMessage(QLatin1String("MENU_ITEM:LEAVESHARE") + flagString + tr("Leave this share"));
     // }
-
-    // If sharing is globally disabled, or there is no permission to share for this file, do not show any sharing entries.
-    if (!isOnTheServer || record._remotePerm.isNull() || record._remotePerm.hasPermission(RemotePermissions::CanReshare)) {
-        listener->sendMessage(QLatin1String("MENU_ITEM:SHARE") + flagString + tr("Share options"));
-    }
 
     if (itemEncryptionFlag == SharingContextItemEncryptedFlag::NotEncryptedItem) {
         listener->sendMessage(QLatin1String("MENU_ITEM:COPY_PRIVATE_LINK") + flagString + tr("Copy share link"));
@@ -1424,10 +1344,6 @@ void SocketApi::command_GET_MENU_ITEMS(const QString &argument, OCC::SocketListe
 
         const QFileInfo fileInfo(fileData.localPath);
         sendLockFileInfoMenuEntries(fileInfo, syncFolder, fileData, listener, record);
-
-        if (!FileSystem::isDir(fileData.localPath)) {
-            listener->sendMessage(QLatin1String("MENU_ITEM:ACTIVITY") + flagString + tr("Activity"));
-        }
 
         DirectEditor* editor = getDirectEditorForLocalFile(fileData.localPath);
         if (editor) {

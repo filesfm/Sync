@@ -133,13 +133,8 @@ add_test(NAME ActivityFileMenuQmlTest
 )
 nextcloud_add_test(TalkReply)
 nextcloud_add_test(LockFile)
-nextcloud_add_test(ShareModel)
-nextcloud_add_test(ShareeModel)
-nextcloud_add_test(SortedShareModel)
 nextcloud_add_test(SecureFileDrop)
-nextcloud_add_test(FileTagModel)
 nextcloud_add_test(SyncConflictsModel)
-nextcloud_add_test(DateFieldBackend)
 nextcloud_add_test(ClientStatusReporting)
 
 nextcloud_add_test(FolderStatusModel)

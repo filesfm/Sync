@@ -71,10 +71,6 @@ public slots:
     void broadcastStatusPushMessage(const QString &systemPath, OCC::SyncFileStatus fileStatus);
     QUrl createLink(const QString &localFile, const QString command);
 
-signals:
-    void shareCommandReceived(const QString &localPath);
-    void fileActivityCommandReceived(const QString &localPath);
-
 private slots:
     void slotNewConnection();
     void onLostConnection();
@@ -112,10 +108,7 @@ private:
 
     void broadcastMessage(const QString &msg, bool doWait = false);
 
-    // opens share dialog, sends reply
-    void processShareRequest(const QString &localFile, SocketListener *listener);
     void processLeaveShareRequest(const QString &localFile, SocketListener *listener);
-    void processFileActivityRequest(const QString &localFile);
     void processEncryptRequest(const QString &localFile);
 
     Q_INVOKABLE void command_RETRIEVE_FOLDER_STATUS(const QString &argument, OCC::SocketListener *listener);
@@ -123,12 +116,8 @@ private:
 
     Q_INVOKABLE void command_VERSION(const QString &argument, OCC::SocketListener *listener);
 
-    Q_INVOKABLE void command_SHARE_MENU_TITLE(const QString &argument, OCC::SocketListener *listener);
-
     // The context menu actions
-    Q_INVOKABLE void command_ACTIVITY(const QString &localFile, OCC::SocketListener *listener);
     Q_INVOKABLE void command_ENCRYPT(const QString &localFile, OCC::SocketListener *listener);
-    Q_INVOKABLE void command_SHARE(const QString &localFile, OCC::SocketListener *listener);
     // Unsupported by the Files.fm server
     // Q_INVOKABLE void command_LEAVESHARE(const QString &localFile, OCC::SocketListener *listener);
     Q_INVOKABLE void command_COPY_SECUREFILEDROP_LINK(const QString &localFile, OCC::SocketListener *listener);

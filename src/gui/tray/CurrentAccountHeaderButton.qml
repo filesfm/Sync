@@ -17,7 +17,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 import "../"
-import "../filedetails/"
 
 import Style
 import com.nextcloud.desktopclient

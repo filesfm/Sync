@@ -17,7 +17,6 @@ import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 
 import Style 1.0
-import "../../filedetails"
 import "../../tray"
 
 import com.nextcloud.desktopclient 1.0

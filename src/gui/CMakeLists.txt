@@ -74,8 +74,6 @@ set(client_SRCS
     editlocallymanager.cpp
     editlocallyverificationjob.h
     editlocallyverificationjob.cpp
-    filetagmodel.h
-    filetagmodel.cpp
     folder.h
     folder.cpp
     foldercreationdialog.h
@@ -173,18 +171,6 @@ set(client_SRCS
     emojimodel.cpp
     syncconflictsmodel.h
     syncconflictsmodel.cpp
-    fileactivitylistmodel.h
-    fileactivitylistmodel.cpp
-    filedetails/datefieldbackend.h
-    filedetails/datefieldbackend.cpp
-    filedetails/filedetails.h
-    filedetails/filedetails.cpp
-    filedetails/sharemodel.h
-    filedetails/sharemodel.cpp
-    filedetails/shareemodel.h
-    filedetails/shareemodel.cpp
-    filedetails/sortedsharemodel.h
-    filedetails/sortedsharemodel.cpp
     tray/svgimageprovider.h
     tray/svgimageprovider.cpp
     tray/syncstatussummary.h

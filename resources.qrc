@@ -7,20 +7,6 @@
         <file>src/gui/PredefinedStatusButton.qml</file>
         <file>src/gui/ErrorBox.qml</file>
         <file>src/gui/EncryptionTokenSelectionWindow.qml</file>
-        <file>src/gui/filedetails/FileActivityView.qml</file>
-        <file>src/gui/filedetails/FileDetailsPage.qml</file>
-        <file>src/gui/filedetails/FileDetailsView.qml</file>
-        <file>src/gui/filedetails/FileDetailsWindow.qml</file>
-        <file>src/gui/filedetails/FileTag.qml</file>
-        <file>src/gui/filedetails/NCInputDateField.qml</file>
-        <file>src/gui/filedetails/NCInputTextArea.qml</file>
-        <file>src/gui/filedetails/NCInputTextField.qml</file>
-        <file>src/gui/filedetails/NCTabButton.qml</file>
-        <file>src/gui/filedetails/ShareeDelegate.qml</file>
-        <file>src/gui/filedetails/ShareDelegate.qml</file>
-        <file>src/gui/filedetails/ShareDetailsPage.qml</file>
-        <file>src/gui/filedetails/ShareeSearchField.qml</file>
-        <file>src/gui/filedetails/ShareView.qml</file>
         <file>src/gui/tray/MainWindow.qml</file>
         <file>src/gui/tray/UserLine.qml</file>
         <file>src/gui/tray/HeaderButton.qml</file>

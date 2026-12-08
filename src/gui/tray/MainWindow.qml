@@ -21,7 +21,6 @@ import Qt5Compat.GraphicalEffects
 import Qt.labs.platform as NativeDialogs
 
 import "../"
-import "../filedetails/"
 
 // Custom qml modules are in /theme (and included by resources.qrc)
 import Style
@@ -104,7 +103,6 @@ ApplicationWindow {
 
         function onIsOpenChanged() {
             userStatusDrawer.close()
-            fileDetailsDrawer.close();
 
             if (Systray.isOpen) {
                 trayWindowHeader.currentAccountHeaderButton.accountMenu.close();
@@ -119,9 +117,6 @@ ApplicationWindow {
             newErrorDialog.open()
         }
 
-        function onShowFileDetails(accountState, localPath, fileDetailsPage) {
-            fileDetailsDrawer.openFileDetails(accountState, localPath, fileDetailsPage);
-        }
     }
 
     OpacityMask {
@@ -170,65 +165,6 @@ ApplicationWindow {
                 anchors.fill: parent
                 userIndex: userStatusDrawer.userIndex
                 onFinished: userStatusDrawer.close()
-            }
-        }
-    }
-
-    Drawer {
-        id: fileDetailsDrawer
-        width: parent.width - Style.trayDrawerMargin
-        height: parent.height
-        padding: 0
-        edge: Qt.RightEdge
-        modal: true
-        visible: false
-        clip: true
-
-        background: Rectangle {
-            radius: Systray.useNormalWindow ? 0.0 : Style.trayWindowRadius
-            border.width: Style.trayWindowBorderWidth
-            border.color: palette.dark
-            color: Style.colorWithoutTransparency(palette.base)
-        }
-
-        property var folderAccountState: ({})
-        property string fileLocalPath: ""
-        property var pageToShow: Systray.FileDetailsPage.Activity
-
-        function openFileDetails(accountState, localPath, fileDetailsPage) {
-            console.log(`About to show file details view in tray for ${localPath}`);
-            folderAccountState = accountState;
-            fileLocalPath = localPath;
-            pageToShow = fileDetailsPage;
-
-            if(!opened) {
-                open();
-            }
-        }
-
-        Loader {
-            id: fileDetailsContents
-            anchors.fill: parent
-            active: fileDetailsDrawer.visible
-            onActiveChanged: {
-                if (active) {
-                    Systray.showFileDetailsPage(fileDetailsDrawer.fileLocalPath,
-                                                fileDetailsDrawer.pageToShow);
-                }
-            }
-            sourceComponent: FileDetailsView {
-                id: fileDetails
-
-                width: parent.width
-                height: parent.height
-
-                backgroundsVisible: false
-                accentColor: Style.accentColor
-                accountState: fileDetailsDrawer.folderAccountState
-                localPath: fileDetailsDrawer.fileLocalPath
-                showCloseButton: true
-
-                onCloseButtonClicked: fileDetailsDrawer.close()
             }
         }
     }
