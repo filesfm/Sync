@@ -1217,6 +1217,15 @@ jobs:
           if (-not $icon) { Write-Error "files_fm_sync.ico not found under the build tree"; exit 1 }
           Copy-Item $icon.FullName "$env:GITHUB_WORKSPACE\install\bin\files_fm_sync.ico"
 
+      # Nextcloud.wxs harvests sync-exclude.lst from install\bin, but cmake --install
+      # places it under install's SYSCONFDIR (etc\<app>), not next to the exe.
+      - name: Stage sync-exclude.lst for WiX
+        shell: pwsh
+        run: |
+          $excludeList = Get-ChildItem -Path "$env:GITHUB_WORKSPACE\install" -Recurse -Filter "sync-exclude.lst" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $excludeList) { Write-Error "sync-exclude.lst not found under the install tree"; exit 1 }
+          Copy-Item $excludeList.FullName "$env:GITHUB_WORKSPACE\install\bin\sync-exclude.lst"
+
       # make-msi.bat references its WiX sources by relative path, so it
       # must run from install\msi.
       - name: Build MSI installer with WiX
@@ -1635,6 +1644,13 @@ jobs:
           $icon = Get-ChildItem -Path "$env:GITHUB_WORKSPACE\build" -Recurse -Filter "files_fm_sync.ico" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $icon) { Write-Error "files_fm_sync.ico not found under the build tree"; exit 1 }
           Copy-Item $icon.FullName "$env:GITHUB_WORKSPACE\install\bin\files_fm_sync.ico"
+
+      - name: Stage sync-exclude.lst for WiX
+        shell: pwsh
+        run: |
+          $excludeList = Get-ChildItem -Path "$env:GITHUB_WORKSPACE\install" -Recurse -Filter "sync-exclude.lst" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $excludeList) { Write-Error "sync-exclude.lst not found under the install tree"; exit 1 }
+          Copy-Item $excludeList.FullName "$env:GITHUB_WORKSPACE\install\bin\sync-exclude.lst"
 
       - name: Build MSI installer with WiX
         shell: pwsh

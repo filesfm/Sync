@@ -13,6 +13,7 @@ prepare() {
 download_latest() {
   curl -sL https://api.github.com/repos/filesfm/Sync/releases/latest \
     | grep -o '"browser_download_url": *"[^"]*\.AppImage"' \
+    | grep -v -- '-aarch64\.AppImage"' \
     | head -n1 | cut -d'"' -f4 | xargs -r curl -fL -O
   chmod +x files_fm_sync-*.AppImage
 }
