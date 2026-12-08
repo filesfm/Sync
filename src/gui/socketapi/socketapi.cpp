@@ -1300,11 +1300,12 @@ void SocketApi::sendLockFileCommandMenuEntries(const QFileInfo &fileInfo,
                                                const OCC::SocketListener* const listener) const
 {
     if (!FileSystem::isDir(fileInfo.absoluteFilePath()) && syncFolder->accountState()->account()->capabilities().filesLockAvailable()) {
-        if (syncFolder->accountState()->account()->fileLockStatus(syncFolder->journalDb(), fileData.folderRelativePath) == SyncFileItem::LockStatus::UnlockedItem) {
-            // If the file is unlocked, it's either unlocked or locked by the current user. In any case, we can attempt to unlock it, if necessary.
+        if (syncFolder->accountState()->account()->fileLockStatus(syncFolder->journalDb(), fileData.folderRelativePath) == SyncFileItem::LockStatus::UnlockedItem
+            || syncFolder->accountState()->account()->fileCanBeUnlocked(syncFolder->journalDb(), fileData.folderRelativePath)) {
+            // If the file is unlocked, or locked by the current user, we can attempt to unlock it, if necessary.
             listener->sendMessage(QLatin1String("MENU_ITEM:UNLOCK_FILE::") + tr("Unlock file"));
         } else {
-            // If the file is locked, we can ask the user to unlock it.
+            // If the file is locked by someone else, we can ask them to unlock it.
             listener->sendMessage(QLatin1String("MENU_ITEM:ASK_TO_UNLOCK_FILE::") + tr("Ask to unlock file"));
         }
     }
