@@ -38,4 +38,9 @@
   <xsl:key name="vc-redist-64-search" match="wix:Component[contains(wix:File/@Source, 'vc_redist.x64.exe')]" use="@Id" />
   <xsl:template match="wix:Component[key('vc-redist-64-search', @Id)]" />
   <xsl:template match="wix:ComponentRef[key('vc-redist-64-search', @Id)]" />
+
+  <!-- Exclude sync-exclude.lst: Nextcloud.wxs installs it as its own component (SyncExcludeList) -->
+  <xsl:key name="sync-exclude-search" match="wix:Component[contains(wix:File/@Source, 'sync-exclude.lst')]" use="@Id" />
+  <xsl:template match="wix:Component[key('sync-exclude-search', @Id)]" />
+  <xsl:template match="wix:ComponentRef[key('sync-exclude-search', @Id)]" />
 </xsl:stylesheet>
