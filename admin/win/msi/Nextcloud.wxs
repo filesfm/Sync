@@ -181,6 +181,14 @@
         </Directory>
     </Directory>
 
+    <DirectoryRef Id="INSTALLDIR">
+        <!-- Explicitly installed (not relying on the harvested ClientFiles group) so the
+             default sync exclude/ignore patterns are never silently dropped by packaging. -->
+        <Component Id="SyncExcludeList" Guid="*" Win64="$(var.PlatformWin64)">
+            <File Id="SyncExcludeListFile" Name="sync-exclude.lst" Source="$(var.HarvestAppDir)\sync-exclude.lst" KeyPath="yes" />
+        </Component>
+    </DirectoryRef>
+
     <DirectoryRef Id="TARGETDIR">
         <!-- Version numbers used to detect existing installation (use 32-bit registry like NSIS does) -->
         <Component Id="RegistryVersionInfo" Guid="*" Win64="no">
@@ -229,6 +237,7 @@
     <Feature Id="Client" Title="$(var.AppName) $(var.PlatformBitness)" Display="collapse" Absent="disallow" ConfigurableDirectory="INSTALLDIR"
         Description="$(var.AppName) $(var.VerDesc)">
         <ComponentGroupRef Id="ClientFiles" />
+        <ComponentRef Id="SyncExcludeList" />
 
         <ComponentRef Id="RegistryVersionInfo" />
         <ComponentRef Id="RegistryDefaultSettings" />

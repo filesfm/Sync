@@ -219,6 +219,10 @@ jobs:
           cp "$GITHUB_WORKSPACE/admin/linux/appimage-launcher" "$APPDIR/usr/bin/launcher"
           cp "$STAGING/usr/local/bin/files_fm_synccmd" "$APPDIR/usr/bin/files_fm_synccmd"
           cp "$STAGING/usr/local/bin/files_fm_sync" "$APPDIR/usr/bin/files_fm_sync"
+          # Next to the binary, not under etc/: AppImages are FUSE-mounted at an
+          # unpredictable temp path, and ConfigFile::excludeFileFromSystem() looks
+          # there before trying to walk up to an etc/<appname> dir.
+          cp "$(find "$STAGING/usr/local/etc" -name 'sync-exclude.lst')" "$APPDIR/usr/bin/sync-exclude.lst"
           # shellcheck disable=SC2016
           patchelf --set-rpath '$ORIGIN/../lib' "$APPDIR/usr/bin/files_fm_sync"
           # shellcheck disable=SC2016
@@ -532,6 +536,10 @@ jobs:
           cp "$GITHUB_WORKSPACE/admin/linux/appimage-launcher" "$APPDIR/usr/bin/launcher"
           cp "$STAGING/usr/local/bin/files_fm_synccmd" "$APPDIR/usr/bin/files_fm_synccmd"
           cp "$STAGING/usr/local/bin/files_fm_sync" "$APPDIR/usr/bin/files_fm_sync"
+          # Next to the binary, not under etc/: AppImages are FUSE-mounted at an
+          # unpredictable temp path, and ConfigFile::excludeFileFromSystem() looks
+          # there before trying to walk up to an etc/<appname> dir.
+          cp "$(find "$STAGING/usr/local/etc" -name 'sync-exclude.lst')" "$APPDIR/usr/bin/sync-exclude.lst"
           # shellcheck disable=SC2016
           patchelf --set-rpath '$ORIGIN/../lib' "$APPDIR/usr/bin/files_fm_sync"
           # shellcheck disable=SC2016
