@@ -71,14 +71,13 @@ void LogUploader::uploadNext()
     filePart.setBodyDevice(file);
     multiPart->append(filePart);
 
-    auto *manager = new QNetworkAccessManager();
     QNetworkRequest request{QUrl(logUploadEndpoint)};
 
-    QNetworkReply *reply = manager->post(request, multiPart);
+    QNetworkReply *reply = _networkManager.post(request, multiPart);
     multiPart->setParent(reply);
 
     connect(reply, &QNetworkReply::uploadProgress, this, &LogUploader::uploadProgress);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, manager, filePath]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, filePath]() {
         const auto statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto body = reply->readAll().trimmed();
         const auto networkError = reply->error();
@@ -94,7 +93,6 @@ void LogUploader::uploadNext()
         }
 
         reply->deleteLater();
-        manager->deleteLater();
         uploadNext();
     });
 }

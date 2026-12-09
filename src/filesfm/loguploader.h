@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QNetworkAccessManager>
 
 class LogUploader : public QObject
 {
@@ -28,6 +29,7 @@ private:
     QString _user;
     QString _pass;
     int _totalFiles = 0;
+    QNetworkAccessManager _networkManager;
 };
 
 #endif // FILESFM_LOGUPLOADER_H
