@@ -1150,15 +1150,10 @@ bool Account::fileCanBeUnlocked(SyncJournalDb * const journal,
             return false;
         }
 
-        if (record._lockstate._lockOwnerType == static_cast<int>(SyncFileItem::LockOwnerType::UserLock) &&
-            record._lockstate._lockOwnerId != sharedFromThis()->davUser()) {
-            qCWarning(lcAccount()) << folderRelativePath << "cannot be unlocked: user lock from" << record._lockstate._lockOwnerId;
-            return false;
-        }
-
-        if (record._lockstate._lockOwnerType == static_cast<int>(SyncFileItem::LockOwnerType::TokenLock) &&
-            record._lockstate._lockToken.isEmpty()) {
-            qCWarning(lcAccount()) << folderRelativePath << "cannot be unlocked: token lock without known token";
+        // Files.fm releases locks via lock.php by user, not by lock token, so
+        // only the user who holds the lock may unlock it, whatever the lock type.
+        if (record._lockstate._lockOwnerId != sharedFromThis()->davUser()) {
+            qCWarning(lcAccount()) << folderRelativePath << "cannot be unlocked: locked by" << record._lockstate._lockOwnerId;
             return false;
         }
 

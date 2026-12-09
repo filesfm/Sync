@@ -1217,12 +1217,15 @@ void SocketApi::sendLockFileCommandMenuEntries(const QFileInfo &fileInfo,
                                                const OCC::SocketListener* const listener) const
 {
     if (!FileSystem::isDir(fileInfo.absoluteFilePath()) && syncFolder->accountState()->account()->capabilities().filesLockAvailable()) {
-        if (syncFolder->accountState()->account()->fileLockStatus(syncFolder->journalDb(), fileData.folderRelativePath) == SyncFileItem::LockStatus::UnlockedItem
-            || syncFolder->accountState()->account()->fileCanBeUnlocked(syncFolder->journalDb(), fileData.folderRelativePath)) {
-            // If the file is unlocked, or locked by the current user, we can attempt to unlock it, if necessary.
+        const auto account = syncFolder->accountState()->account();
+        if (account->fileLockStatus(syncFolder->journalDb(), fileData.folderRelativePath) == SyncFileItem::LockStatus::UnlockedItem) {
+            // Nobody holds a lock: offer to take one.
+            listener->sendMessage(QLatin1String("MENU_ITEM:LOCK_FILE::") + tr("Lock file"));
+        } else if (account->fileCanBeUnlocked(syncFolder->journalDb(), fileData.folderRelativePath)) {
+            // Locked by the current user: only the lock owner may release it.
             listener->sendMessage(QLatin1String("MENU_ITEM:UNLOCK_FILE::") + tr("Unlock file"));
         } else {
-            // If the file is locked by someone else, we can ask them to unlock it.
+            // Locked by someone else: ask the lock owner to release it.
             listener->sendMessage(QLatin1String("MENU_ITEM:ASK_TO_UNLOCK_FILE::") + tr("Ask to unlock file"));
         }
     }
