@@ -33,7 +33,6 @@ class LockWatcher;
 
 class TestFolderMan;
 class TestCfApiShellExtensionsIPC;
-class TestShareModel;
 class TestFolderStatusModel;
 class ShareTestHelper;
 class EndToEndTestHelper;
