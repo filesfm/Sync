@@ -1604,7 +1604,6 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release `
             -DBUILD_TESTING=OFF `
             -DBUILD_UPDATER=ON `
-            -DWITH_CRASHREPORTER=OFF `
             -DMSI_TARGET_ARCH=arm64 `
             -DQT_HOST_PATH="$env:QT_HOST_ROOT" `
             -DAPPLICATION_UPDATE_URL="$env:UPDATE_URL" `

@@ -80,10 +80,6 @@ set( CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake/modules ${ECM_MODULE_PATH} ${CM
 include(ECMCoverageOption)
 include(ECMMarkNonGuiExecutable)
 
-if(NOT CRASHREPORTER_EXECUTABLE)
-    set(CRASHREPORTER_EXECUTABLE "${APPLICATION_EXECUTABLE}_crash_reporter")
-endif()
-
 include(Warnings)
 
 if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
@@ -100,16 +96,6 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_BINARY_DIR}/src
 )
-
-# disable the crashreporter if libcrashreporter-qt is not available or we're building for ARM
-string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" MIRALL_SYSTEM_PROCESSOR_LOWER)
-if( MIRALL_SYSTEM_PROCESSOR_LOWER MATCHES "arm" OR NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/3rdparty/libcrashreporter-qt/CMakeLists.txt")
-    set( WITH_CRASHREPORTER OFF )
-endif()
-
-if(NOT WITH_CRASHREPORTER)
-    message(STATUS "Build of crashreporter disabled.")
-endif()
 
 include(GNUInstallDirs)
 include(DefineInstallationPaths)
@@ -238,8 +224,6 @@ if(BUILD_CLIENT)
     if(UNIX AND NOT APPLE)
         find_package(Inotify REQUIRED)
     endif()
-    find_package(Sphinx)
-    find_package(PdfLatex)
     find_package(OpenSSL 1.1 REQUIRED )
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(OPENSC-LIBP11 libp11 REQUIRED IMPORTED_TARGET)
@@ -298,9 +282,6 @@ set(TRANSLATIONS ${TRANS_FILES})
 if(BUILD_CLIENT)
     add_subdirectory(src)
     if(NOT BUILD_LIBRARIES_ONLY)
-        add_subdirectory(man)
-        add_subdirectory(doc)
-        add_subdirectory(doc/dev)
         if(IS_DIRECTORY ${CMAKE_SOURCE_DIR}/admin)
             add_subdirectory(admin)
         endif(IS_DIRECTORY ${CMAKE_SOURCE_DIR}/admin)

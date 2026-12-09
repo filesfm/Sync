@@ -57,10 +57,6 @@
 #include "macOS/fileprovider.h"
 #endif
 
-#if defined(WITH_CRASHREPORTER)
-#include <libcrashreporter-handler/Handler.h>
-#endif
-
 #include <QLocale>
 #include <QTranslator>
 #include <QMenu>
@@ -238,6 +234,7 @@ Application::Application(int &argc, char **argv)
     _startedAt.start();
 
     QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, QThread::idealThreadCount() - 1));
+    QThreadPool::globalInstance()->setExpiryTimeout(5 * 60 * 1000);
 
 #ifdef Q_OS_WIN
     // Ensure OpenSSL config file is only loaded from app directory
@@ -305,18 +302,6 @@ Application::Application(int &argc, char **argv)
     if (isRunning()) {
         return;
     }
-
-#if defined(WITH_CRASHREPORTER)
-    if (ConfigFile().crashReporter()) {
-        auto reporter = QStringLiteral(CRASHREPORTER_EXECUTABLE);
-#ifdef Q_OS_WIN
-        if (!reporter.endsWith(QLatin1String(".exe"))) {
-            reporter.append(QLatin1String(".exe"));
-        }
-#endif
-        _crashHandler.reset(new CrashReporter::Handler(QDir::tempPath(), true, reporter));
-    }
-#endif
 
     setupLogging();
     setupTranslations();

@@ -498,7 +498,7 @@ jobs:
         run: yamllint .
 
       - name: Run markdownlint
-        run: npx --yes markdownlint-cli2@0.15.0 "README.md" "AUTHORS.md"
+        run: npx --yes markdownlint-cli2@0.15.0 "README.md"
 
   trivy:
     name: Trivy

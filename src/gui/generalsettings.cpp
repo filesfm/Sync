@@ -126,17 +126,12 @@ GeneralSettings::GeneralSettings(QWidget *parent)
     loadMiscSettings();
 
     // misc
-    connect(_ui->crashreporterCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->newFolderLimitCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->newFolderLimitSpinBox, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, &GeneralSettings::saveMiscSettings);
     connect(_ui->existingFolderLimitCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->stopExistingFolderNowBigSyncCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->newExternalStorage, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->moveFilesToTrashCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
-
-#ifndef WITH_CRASHREPORTER
-    _ui->crashreporterCheckBox->setVisible(false);
-#endif
 
     // Hide on non-Windows, or WindowsVersion < 10.
     // The condition should match the default value of ConfigFile::showInExplorerNavigationPane.
@@ -186,9 +181,6 @@ void GeneralSettings::loadMiscSettings()
     ConfigFile cfgFile;
 
     _ui->showInExplorerNavigationPaneCheckBox->setChecked(cfgFile.showInExplorerNavigationPane());
-#ifdef WITH_CRASHREPORTER
-    _ui->crashreporterCheckBox->setChecked(cfgFile.crashReporter());
-#endif
     _ui->newExternalStorage->setChecked(cfgFile.confirmExternalStorage());
     _ui->moveFilesToTrashCheckBox->setChecked(cfgFile.moveToTrash());
 
@@ -252,9 +244,6 @@ void GeneralSettings::saveMiscSettings()
     const auto existingFolderLimitEnabled = newFolderLimitEnabled && _ui->existingFolderLimitCheckBox->isChecked();
     const auto stopSyncingExistingFoldersOverLimit = existingFolderLimitEnabled && _ui->stopExistingFolderNowBigSyncCheckBox->isChecked();
 
-#ifdef WITH_CRASHREPORTER
-    cfgFile.setCrashReporter(_ui->crashreporterCheckBox->isChecked());
-#endif
     cfgFile.setMoveToTrash(_ui->moveFilesToTrashCheckBox->isChecked());
     cfgFile.setNewBigFolderSizeLimit(newFolderLimitEnabled, _ui->newFolderLimitSpinBox->value());
     cfgFile.setConfirmExternalStorage(_ui->newExternalStorage->isChecked());
