@@ -32,7 +32,6 @@
 #include <chrono>
 #include <memory>
 
-class QThread;
 class QSettings;
 
 namespace OCC {
@@ -592,7 +591,6 @@ private:
     QMetaObject::Connection _officeFileLockReleaseUnlockFailure;
     QMetaObject::Connection _fileLockSuccess;
     QMetaObject::Connection _fileLockFailure;
-    QThread *_lockWatcherThread = nullptr;
     QSet<QString> _locallyInitiatedLocks;
 };
 }

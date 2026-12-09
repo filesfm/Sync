@@ -116,13 +116,22 @@ static std::wstring getObjectName(HANDLE handle) {
 }
 #endif
 
-QSet<QString> getFileHandles(const QString &path) {
+static bool matchesAnyPath(const QString &name, const QSet<QString> &paths)
+{
+    for (const auto &path : paths) {
+        if (name.startsWith(path)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QSet<QString> getFileHandles(const QSet<QString> &paths) {
 #ifdef Q_OS_WIN
     QSet<QString> openFiles;
-    if (path.isEmpty()) {
+    if (paths.isEmpty()) {
         return openFiles;
     }
-    const std::wstring pathToWatch = path.toStdWString();
     // Dynamically load NT API functions
     static fNtQuerySystemInformation NtQuerySystemInformationPtr =
         (fNtQuerySystemInformation)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQuerySystemInformation");
@@ -200,7 +209,7 @@ QSet<QString> getFileHandles(const QString &path) {
                 if (GetFileInformationByHandle(dupHandle, &fileInfo)) {
                     if (!(fileInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
                         QString name = QDir::fromNativeSeparators(QString::fromWCharArray(getObjectName(dupHandle).c_str()));
-                        if (!name.isEmpty() && name.indexOf(pathToWatch) == 0) {
+                        if (!name.isEmpty() && matchesAnyPath(name, paths)) {
                             openFiles.insert(name);
                         }
                     }
@@ -217,7 +226,7 @@ QSet<QString> getFileHandles(const QString &path) {
     return openFiles;
 #elif defined(Q_OS_LINUX)
     QSet<QString> openFiles;
-    if (path.isEmpty()) {
+    if (paths.isEmpty()) {
         return openFiles;
     }
 
@@ -253,7 +262,7 @@ QSet<QString> getFileHandles(const QString &path) {
                 continue;
             }
 
-            if (target.startsWith(path) && !QFileInfo(target).isDir()) {
+            if (matchesAnyPath(target, paths) && !QFileInfo(target).isDir()) {
                 openFiles.insert(target);
             }
         }
@@ -262,7 +271,7 @@ QSet<QString> getFileHandles(const QString &path) {
     return openFiles;
 #elif defined(Q_OS_MACOS)
     QSet<QString> openFiles;
-    if (path.isEmpty()) {
+    if (paths.isEmpty()) {
         return openFiles;
     }
 
@@ -309,7 +318,7 @@ QSet<QString> getFileHandles(const QString &path) {
             }
 
             const QString target = QString::fromUtf8(vnodeInfo.pvip.vip_path);
-            if (!target.isEmpty() && target.startsWith(path) && !QFileInfo(target).isDir()) {
+            if (!target.isEmpty() && matchesAnyPath(target, paths) && !QFileInfo(target).isDir()) {
                 openFiles.insert(target);
             }
         }
@@ -317,7 +326,7 @@ QSet<QString> getFileHandles(const QString &path) {
 
     return openFiles;
 #else
-    (void)path;
+    (void)paths;
     return {};
 #endif
 }

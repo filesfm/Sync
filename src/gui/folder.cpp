@@ -49,7 +49,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QApplication>
-#include <QThread>
 #include <type_traits>
 
 namespace {
@@ -167,14 +166,8 @@ Folder::Folder(const FolderDefinition &definition,
         startVfs();
     }
 
-    _lockWatcherThread = new QThread(this);
-    _lockWatcherThread->setObjectName("LockWatcherThread");
-    ::LockWatcher* lockWatcher = new ::LockWatcher(this->path());
-    lockWatcher->moveToThread(_lockWatcherThread);
-    connect(_lockWatcherThread, &QThread::started, lockWatcher, &::LockWatcher::run);
-    connect(_lockWatcherThread, &QThread::finished, lockWatcher, &QObject::deleteLater);
-    connect(_lockWatcherThread, &QThread::finished, _lockWatcherThread, &QObject::deleteLater);
-    _lockWatcherThread->start();
+    FolderMan::instance()->registerFilesfmLockWatcherPath(this->path());
+    ::LockWatcher *lockWatcher = FolderMan::instance()->filesfmLockWatcher();
 
     connect(lockWatcher, &::LockWatcher::fileLocked, this, [this](const QString &file) {
         if (!file.startsWith(this->path())) {
@@ -282,10 +275,8 @@ Folder::Folder(const FolderDefinition &definition,
 
 Folder::~Folder()
 {
-    if (_lockWatcherThread) {
-        _lockWatcherThread->requestInterruption();
-        _lockWatcherThread->quit();
-        _lockWatcherThread->wait();
+    if (FolderMan::instance()) {
+        FolderMan::instance()->unregisterFilesfmLockWatcherPath(this->path());
     }
     // If wipeForRemoval() was called the vfs has already shut down.
     if (_vfs)

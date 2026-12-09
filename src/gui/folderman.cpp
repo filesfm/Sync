@@ -24,6 +24,7 @@
 #include "accountmanager.h"
 #include "filesystem.h"
 #include "lockwatcher.h"
+#include "filesfm/lockwatcher.h"
 #include "common/asserts.h"
 #include "gui/systray.h"
 #include <pushnotifications.h>
@@ -98,6 +99,14 @@ FolderMan::FolderMan(QObject *parent)
     connect(_lockWatcher.data(), &LockWatcher::fileUnlocked,
         this, &FolderMan::slotWatchedFileUnlocked);
 
+    _filesfmLockWatcherThread = new QThread(this);
+    _filesfmLockWatcherThread->setObjectName("FilesfmLockWatcherThread");
+    _filesfmLockWatcher = new ::LockWatcher;
+    _filesfmLockWatcher->moveToThread(_filesfmLockWatcherThread);
+    connect(_filesfmLockWatcherThread, &QThread::started, _filesfmLockWatcher, &::LockWatcher::start);
+    connect(_filesfmLockWatcherThread, &QThread::finished, _filesfmLockWatcher, &QObject::deleteLater);
+    _filesfmLockWatcherThread->start();
+
     connect(this, &FolderMan::folderListChanged, this, &FolderMan::slotSetupPushNotifications);
 }
 
@@ -114,6 +123,12 @@ void FolderMan::resetInstance()
 FolderMan::~FolderMan()
 {
     qDeleteAll(_folderMap);
+
+    if (_filesfmLockWatcherThread) {
+        _filesfmLockWatcherThread->quit();
+        _filesfmLockWatcherThread->wait();
+    }
+
     _instance = nullptr;
 }
 
@@ -711,6 +726,22 @@ void FolderMan::slotScheduleAppRestart()
 void FolderMan::slotSyncOnceFileUnlocks(const QString &path)
 {
     _lockWatcher->addFile(path);
+}
+
+void FolderMan::registerFilesfmLockWatcherPath(const QString &path)
+{
+    if (!_filesfmLockWatcher) {
+        return;
+    }
+    QMetaObject::invokeMethod(_filesfmLockWatcher, "addPath", Qt::QueuedConnection, Q_ARG(QString, path));
+}
+
+void FolderMan::unregisterFilesfmLockWatcherPath(const QString &path)
+{
+    if (!_filesfmLockWatcher) {
+        return;
+    }
+    QMetaObject::invokeMethod(_filesfmLockWatcher, "removePath", Qt::QueuedConnection, Q_ARG(QString, path));
 }
 
 /*

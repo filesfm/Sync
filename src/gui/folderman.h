@@ -20,6 +20,7 @@
 #include <QObject>
 #include <QQueue>
 #include <QList>
+#include <QThread>
 
 #include "folder.h"
 #include "folderwatcher.h"
@@ -27,6 +28,8 @@
 #include "navigationpanehelper.h"
 #endif
 #include "syncfileitem.h"
+
+class LockWatcher;
 
 class TestFolderMan;
 class TestCfApiShellExtensionsIPC;
@@ -289,6 +292,11 @@ public slots:
      */
     void slotSyncOnceFileUnlocks(const QString &path);
 
+    void registerFilesfmLockWatcherPath(const QString &path);
+    void unregisterFilesfmLockWatcherPath(const QString &path);
+
+    [[nodiscard]] ::LockWatcher *filesfmLockWatcher() const { return _filesfmLockWatcher; }
+
     // slot to schedule an ETag job (from Folder only)
     void slotScheduleETagJob(const QString &alias, OCC::RequestEtagJob *job);
 
@@ -397,6 +405,9 @@ private:
 
     /// Watches files that couldn't be synced due to locks
     QScopedPointer<LockWatcher> _lockWatcher;
+
+    QThread *_filesfmLockWatcherThread = nullptr;
+    ::LockWatcher *_filesfmLockWatcher = nullptr;
 
     /// Occasionally schedules folders
     QTimer _timeScheduler;
