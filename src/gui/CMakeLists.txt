@@ -639,11 +639,13 @@ else()
         OUTPUT_VARIABLE QT_TRANSLATIONS_DIR
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
-    file(GLOB qt_I18N ${QT_TRANSLATIONS_DIR}/qt_??.qm ${QT_TRANSLATIONS_DIR}/qt_??_??.qm)
+    # The app ships no translations of its own besides English (see
+    # translations/), so only English Qt/QtKeychain catalogs are useful here.
+    file(GLOB qt_I18N ${QT_TRANSLATIONS_DIR}/qt_en.qm ${QT_TRANSLATIONS_DIR}/qt_en_??.qm)
     install(FILES ${qt_I18N} DESTINATION ${QM_DIR})
-    file(GLOB qtbase_I18N ${QT_TRANSLATIONS_DIR}/qtbase_??.qm ${QT_TRANSLATIONS_DIR}/qt_??_??.qm)
+    file(GLOB qtbase_I18N ${QT_TRANSLATIONS_DIR}/qtbase_en.qm ${QT_TRANSLATIONS_DIR}/qtbase_en_??.qm)
     install(FILES ${qtbase_I18N} DESTINATION ${QM_DIR})
-    file(GLOB qtkeychain_I18N ${QT_TRANSLATIONS_DIR}/qtkeychain*.qm)
+    file(GLOB qtkeychain_I18N ${QT_TRANSLATIONS_DIR}/qtkeychain_en*.qm)
     install(FILES ${qtkeychain_I18N} DESTINATION ${QM_DIR})
 endif()
 
