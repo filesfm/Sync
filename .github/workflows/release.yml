@@ -247,6 +247,36 @@ jobs:
           DESKTOP_FILE="$(find "$STAGING/usr/local/share/applications" -name '*.desktop' | head -n1)"
           cp --force "$DESKTOP_FILE" "$APPDIR/$(basename "$DESKTOP_FILE")"
 
+      - name: Trim unused Qt Quick Controls styles and translations, strip binaries
+        env:
+          APPDIR: ${{ runner.temp }}/AppDir
+        run: |
+          # src/gui/main.cpp hardcodes the "Fusion" QtQuick Controls style on
+          # Linux; the other styles linuxdeploy-plugin-qt bundles defensively
+          # are never loaded at runtime.
+          rm -rf "$APPDIR/usr/qml/QtQuick/Controls/FluentWinUI3" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Material" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Universal" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Imagine" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/designer"
+          rm -f "$APPDIR"/usr/lib/libQt6QuickControls2FluentWinUI3StyleImpl.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Material*.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Universal*.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Imagine*.so*
+
+          # The app ships no translations of its own (only English .ts
+          # sources exist), so these would only ever localize generic Qt
+          # chrome strings ("OK"/"Cancel"); keep English, drop the rest.
+          find "$APPDIR/usr/translations" -name '*.qm' ! -name '*_en.qm' -delete
+
+          # The Qt/toolchain libraries above ship pre-stripped; only our own
+          # build output doesn't get that treatment elsewhere in this job.
+          strip --strip-unneeded \
+                "$APPDIR/usr/bin/files_fm_sync" \
+                "$APPDIR/usr/bin/files_fm_synccmd" \
+                "$APPDIR/usr/plugins/files_fm_syncsync_vfs_suffix.so" \
+                "$APPDIR/usr/plugins/files_fm_syncsync_vfs_xattr.so"
+
       - name: Package AppImage with appimagetool
         env:
           APPDIR: ${{ runner.temp }}/AppDir
@@ -563,6 +593,36 @@ jobs:
 
           DESKTOP_FILE="$(find "$STAGING/usr/local/share/applications" -name '*.desktop' | head -n1)"
           cp --force "$DESKTOP_FILE" "$APPDIR/$(basename "$DESKTOP_FILE")"
+
+      - name: Trim unused Qt Quick Controls styles and translations, strip binaries (aarch64)
+        env:
+          APPDIR: ${{ runner.temp }}/AppDir
+        run: |
+          # src/gui/main.cpp hardcodes the "Fusion" QtQuick Controls style on
+          # Linux; the other styles linuxdeploy-plugin-qt bundles defensively
+          # are never loaded at runtime.
+          rm -rf "$APPDIR/usr/qml/QtQuick/Controls/FluentWinUI3" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Material" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Universal" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Imagine" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/designer"
+          rm -f "$APPDIR"/usr/lib/libQt6QuickControls2FluentWinUI3StyleImpl.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Material*.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Universal*.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Imagine*.so*
+
+          # The app ships no translations of its own (only English .ts
+          # sources exist), so these would only ever localize generic Qt
+          # chrome strings ("OK"/"Cancel"); keep English, drop the rest.
+          find "$APPDIR/usr/translations" -name '*.qm' ! -name '*_en.qm' -delete
+
+          # The Qt/toolchain libraries above ship pre-stripped; only our own
+          # build output doesn't get that treatment elsewhere in this job.
+          strip --strip-unneeded \
+                "$APPDIR/usr/bin/files_fm_sync" \
+                "$APPDIR/usr/bin/files_fm_synccmd" \
+                "$APPDIR/usr/plugins/files_fm_syncsync_vfs_suffix.so" \
+                "$APPDIR/usr/plugins/files_fm_syncsync_vfs_xattr.so"
 
       - name: Package AppImage with appimagetool (aarch64, via qemu)
         env:
