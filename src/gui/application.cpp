@@ -69,6 +69,7 @@
 #include <QUrlQuery>
 #include <QVersionNumber>
 #include <QRandomGenerator>
+#include <QThreadPool>
 #include <QHttp2Configuration>
 
 class QSocket;
@@ -235,6 +236,8 @@ Application::Application(int &argc, char **argv)
 #endif
 {
     _startedAt.start();
+
+    QThreadPool::globalInstance()->setMaxThreadCount(qMax(1, QThread::idealThreadCount() - 1));
 
 #ifdef Q_OS_WIN
     // Ensure OpenSSL config file is only loaded from app directory
