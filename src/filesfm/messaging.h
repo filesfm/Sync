@@ -5,6 +5,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QNetworkAccessManager>
 #include <QNetworkReply>
 
 class Messaging : public QObject
@@ -34,6 +35,7 @@ private:
     QString _user;
     QString _token;
     QTimer _pollTimer;
+    QNetworkAccessManager _networkManager;
     qint64 _lastCheckTmst;
     bool _pollingEnabled = false;
 };

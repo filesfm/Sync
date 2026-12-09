@@ -39,7 +39,6 @@ void Messaging::sendUnlockRequest(const QStringList &filePaths)
         return;
     }
     // Construct the unlock request URL
-    QNetworkAccessManager *manager = new QNetworkAccessManager();
     QUrl url(lockAPIEndpoint);
     QUrlQuery query;
     query.addQueryItem("action", "request_unlock_file_to_user");
@@ -54,14 +53,14 @@ void Messaging::sendUnlockRequest(const QStringList &filePaths)
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
-    QNetworkReply *reply = manager->post(request, body.toString(QUrl::FullyEncoded).toUtf8());
-    connect(reply, &QNetworkReply::finished, this, [reply, manager]() {
+    QNetworkReply *reply = _networkManager.post(request, body.toString(QUrl::FullyEncoded).toUtf8());
+    connect(reply, &QNetworkReply::finished, this, [reply]() {
         if (reply->error() != QNetworkReply::NoError) {
             qWarning() << "Unlock request failed:" << reply->errorString();
         } else {
             qDebug() << "Unlock request sent successfully";
         }
-        manager->deleteLater();
+        reply->deleteLater();
     });
 }
 
@@ -86,7 +85,6 @@ void Messaging::pollUnlockMessages()
         qWarning() << "Polling is disabled or credentials are missing";
         return;
     }
-    QNetworkAccessManager *manager = new QNetworkAccessManager();
     QUrl url(lockAPIEndpoint);
     QUrlQuery query;
     query.addQueryItem("action", "get_unlock_messages");
@@ -99,10 +97,10 @@ void Messaging::pollUnlockMessages()
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
-    QNetworkReply *reply = manager->post(request, body.toString(QUrl::FullyEncoded).toUtf8());
-    connect(reply, &QNetworkReply::finished, this, [this, reply, manager]() {
+    QNetworkReply *reply = _networkManager.post(request, body.toString(QUrl::FullyEncoded).toUtf8());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         handleNetworkReply(reply);
-        manager->deleteLater();
+        reply->deleteLater();
     });
 }
 
