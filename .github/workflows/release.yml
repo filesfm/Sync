@@ -618,7 +618,10 @@ jobs:
 
           # The Qt/toolchain libraries above ship pre-stripped; only our own
           # build output doesn't get that treatment elsewhere in this job.
-          strip --strip-unneeded \
+          # The host's own "strip" can't read aarch64 ELF binaries -- use the
+          # cross strip that comes with the g++-aarch64-linux-gnu toolchain
+          # installed above.
+          aarch64-linux-gnu-strip --strip-unneeded \
                 "$APPDIR/usr/bin/files_fm_sync" \
                 "$APPDIR/usr/bin/files_fm_synccmd" \
                 "$APPDIR/usr/plugins/files_fm_syncsync_vfs_suffix.so" \
