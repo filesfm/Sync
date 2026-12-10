@@ -166,8 +166,6 @@ public:
     [[nodiscard]] bool stopSyncingExistingFoldersOverLimit() const;
     void setStopSyncingExistingFoldersOverLimit(const bool stopSyncing);
     [[nodiscard]] bool useNewBigFolderSizeLimit() const;
-    [[nodiscard]] bool confirmExternalStorage() const;
-    void setConfirmExternalStorage(bool);
 
     /** If we should move the files deleted on the server in the trash  */
     [[nodiscard]] bool moveToTrash() const;
@@ -335,7 +333,6 @@ public:
     static constexpr char showQuotaWarningNotificationsC[] = "showQuotaWarningNotifications";
     static constexpr char showChatNotificationsC[] = "showChatNotifications";
     static constexpr char showInExplorerNavigationPaneC[] = "showInExplorerNavigationPane";
-    static constexpr char confirmExternalStorageC[] = "confirmExternalStorage";
     static constexpr char useNewBigFolderSizeLimitC[] = "useNewBigFolderSizeLimit";
     static constexpr char newBigFolderSizeLimitC[] = "newBigFolderSizeLimit";
     static constexpr char notifyExistingFoldersOverLimitC[] = "notifyExistingFoldersOverLimit";

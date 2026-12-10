@@ -45,7 +45,6 @@ const QHash<QString, ServerKeyPolicy> &validServerKeys()
         {QStringLiteral("proxyPort"), {false}},
         {QStringLiteral("proxyType"), {false}},
         {QStringLiteral("newBigFolderSizeLimit"), {true}},
-        {QStringLiteral("confirmExternalStorage"), {true}},
         {QStringLiteral("useNewBigFolderSizeLimit"), {true}},
         {QStringLiteral("notifyExistingFoldersOverLimit"), {true}},
         {QStringLiteral("stopSyncingExistingFoldersOverLimit"), {true}},

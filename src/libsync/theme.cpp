@@ -589,11 +589,6 @@ qint64 Theme::newBigFolderSizeLimit() const
     return 500;
 }
 
-bool Theme::wizardHideExternalStorageConfirmationCheckbox() const
-{
-    return false;
-}
-
 bool Theme::wizardHideFolderSizeLimitCheckbox() const
 {
     return false;

@@ -1159,11 +1159,6 @@ void ConfigFile::setNewBigFolderSizeLimit(bool isChecked, qint64 mbytes)
     setConfig(QLatin1String(useNewBigFolderSizeLimitC), isChecked);
 }
 
-bool ConfigFile::confirmExternalStorage() const
-{
-    return getConfig<bool>(QLatin1String(confirmExternalStorageC));
-}
-
 bool ConfigFile::useNewBigFolderSizeLimit() const
 {
     return getConfig<bool>(QLatin1String(useNewBigFolderSizeLimitC));
@@ -1187,11 +1182,6 @@ bool ConfigFile::stopSyncingExistingFoldersOverLimit() const
 void ConfigFile::setStopSyncingExistingFoldersOverLimit(const bool stopSyncing)
 {
     setConfig(QLatin1String(stopSyncingExistingFoldersOverLimitC), stopSyncing);
-}
-
-void ConfigFile::setConfirmExternalStorage(bool isChecked)
-{
-    setConfig(QLatin1String(confirmExternalStorageC), isChecked);
 }
 
 bool ConfigFile::moveToTrash() const

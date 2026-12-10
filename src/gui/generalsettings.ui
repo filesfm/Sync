@@ -228,17 +228,6 @@
        </layout>
       </item>
       <item>
-       <layout class="QHBoxLayout" name="horizontalLayout_8">
-        <item>
-         <widget class="QCheckBox" name="newExternalStorage">
-          <property name="text">
-           <string>Ask for confirmation before synchronizing external storages</string>
-          </property>
-         </widget>
-        </item>
-       </layout>
-      </item>
-      <item>
        <layout class="QHBoxLayout" name="horizontalLayout_trash">
         <item>
          <widget class="QCheckBox" name="moveFilesToTrashCheckBox">

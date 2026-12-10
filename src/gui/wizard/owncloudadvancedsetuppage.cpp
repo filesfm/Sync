@@ -110,9 +110,6 @@ OwncloudAdvancedSetupPage::OwncloudAdvancedSetupPage(OwncloudWizard *wizard)
 
     _ui.lServerIcon->setPixmap(appIcon.pixmap(appIconSize));
 
-    if (theme->wizardHideExternalStorageConfirmationCheckbox()) {
-        _ui.confCheckBoxExternal->hide();
-    }
     if (theme->wizardHideFolderSizeLimitCheckbox()) {
         _ui.confCheckBoxSize->hide();
         _ui.confSpinBox->hide();
@@ -218,7 +215,6 @@ void OwncloudAdvancedSetupPage::initializePage()
     auto newFolderLimit = cfgFile.newBigFolderSizeLimit();
     _ui.confCheckBoxSize->setChecked(newFolderLimit.first);
     _ui.confSpinBox->setValue(newFolderLimit.second);
-    _ui.confCheckBoxExternal->setChecked(cfgFile.confirmExternalStorage());
 
     fetchUserAvatar();
     setUserInformation();
@@ -462,7 +458,6 @@ bool OwncloudAdvancedSetupPage::validatePage()
             ConfigFile cfgFile;
             cfgFile.setNewBigFolderSizeLimit(_ui.confCheckBoxSize->isChecked(),
                 _ui.confSpinBox->value());
-            cfgFile.setConfirmExternalStorage(_ui.confCheckBoxExternal->isChecked());
         }
 
         emit createLocalAndRemoteFolders(localFolder(), _remoteFolder);

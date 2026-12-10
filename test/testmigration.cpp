@@ -98,7 +98,6 @@ private Q_SLOTS:
         _configFile.setNewBigFolderSizeLimit(true, 500);
         _configFile.setNotifyExistingFoldersOverLimit(true);
         _configFile.setStopSyncingExistingFoldersOverLimit(true);
-        _configFile.setConfirmExternalStorage(true);
         _configFile.setMoveToTrash(true);
         _configFile.setPromptDeleteFiles(true);
         _configFile.setDeleteFilesThreshold(1);

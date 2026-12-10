@@ -130,7 +130,6 @@ GeneralSettings::GeneralSettings(QWidget *parent)
     connect(_ui->newFolderLimitSpinBox, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, &GeneralSettings::saveMiscSettings);
     connect(_ui->existingFolderLimitCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->stopExistingFolderNowBigSyncCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
-    connect(_ui->newExternalStorage, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
     connect(_ui->moveFilesToTrashCheckBox, &QAbstractButton::toggled, this, &GeneralSettings::saveMiscSettings);
 
     // Hide on non-Windows, or WindowsVersion < 10.
@@ -181,7 +180,6 @@ void GeneralSettings::loadMiscSettings()
     ConfigFile cfgFile;
 
     _ui->showInExplorerNavigationPaneCheckBox->setChecked(cfgFile.showInExplorerNavigationPane());
-    _ui->newExternalStorage->setChecked(cfgFile.confirmExternalStorage());
     _ui->moveFilesToTrashCheckBox->setChecked(cfgFile.moveToTrash());
 
     auto newFolderLimit = cfgFile.newBigFolderSizeLimit();
@@ -191,7 +189,6 @@ void GeneralSettings::loadMiscSettings()
     _ui->existingFolderLimitCheckBox->setChecked(_ui->newFolderLimitCheckBox->isChecked() && cfgFile.notifyExistingFoldersOverLimit());
     _ui->stopExistingFolderNowBigSyncCheckBox->setEnabled(_ui->existingFolderLimitCheckBox->isChecked());
     _ui->stopExistingFolderNowBigSyncCheckBox->setChecked(_ui->existingFolderLimitCheckBox->isChecked() && cfgFile.stopSyncingExistingFoldersOverLimit());
-    _ui->newExternalStorage->setChecked(cfgFile.confirmExternalStorage());
 }
 
 #if defined(BUILD_UPDATER)
@@ -246,7 +243,6 @@ void GeneralSettings::saveMiscSettings()
 
     cfgFile.setMoveToTrash(_ui->moveFilesToTrashCheckBox->isChecked());
     cfgFile.setNewBigFolderSizeLimit(newFolderLimitEnabled, _ui->newFolderLimitSpinBox->value());
-    cfgFile.setConfirmExternalStorage(_ui->newExternalStorage->isChecked());
     cfgFile.setNotifyExistingFoldersOverLimit(existingFolderLimitEnabled);
     cfgFile.setStopSyncingExistingFoldersOverLimit(stopSyncingExistingFoldersOverLimit);
 

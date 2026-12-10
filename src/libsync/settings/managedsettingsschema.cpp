@@ -37,7 +37,6 @@ const QList<SettingDefinition> &all()
     static const QList<SettingDefinition> specs = {
         {QStringLiteral("skipUpdateCheck"), false, true},
         {QStringLiteral("autoUpdateCheck"), true, true},
-        {QStringLiteral("confirmExternalStorage"), true, true},
         {QStringLiteral("useNewBigFolderSizeLimit"), true, true},
         {QStringLiteral("notifyExistingFoldersOverLimit"), false, true},
         {QStringLiteral("virtualFilesMode"), QStringLiteral("off"), true},

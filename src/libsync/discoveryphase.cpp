@@ -87,26 +87,9 @@ void DiscoveryPhase::checkFolderSizeLimit(const QString &path, const std::functi
 }
 
 void DiscoveryPhase::checkSelectiveSyncNewFolder(const QString &path,
-                                                 const RemotePermissions remotePerm,
+                                                 const RemotePermissions /*remotePerm*/,
                                                  const std::function<void(bool)> callback)
 {
-    if (_syncOptions._confirmExternalStorage && _syncOptions._vfs->mode() == Vfs::Off
-        && remotePerm.hasPermission(RemotePermissions::IsMounted)) {
-        // external storage.
-
-        /* Note: DiscoverySingleDirectoryJob::directoryListingIteratedSlot make sure that only the
-         * root of a mounted storage has 'M', all sub entries have 'm' */
-
-        // Only allow it if the white list contains exactly this path (not parents)
-        // We want to ask confirmation for external storage even if the parents where selected
-        if (_selectiveSyncWhiteList.contains(path + QLatin1Char('/'))) {
-            return callback(false);
-        }
-
-        Q_EMIT newBigFolder(path, true);
-        return callback(true);
-    }
-
     // If this path or the parent is in the white list, then we do not block this file
     if (SyncJournalDb::findPathInSelectiveSyncList(_selectiveSyncWhiteList, path)) {
         return callback(false);
