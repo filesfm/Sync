@@ -35,8 +35,11 @@
 #include <QWizardPage>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QEvent>
 #include <QCheckBox>
+#include <QComboBox>
+#include <QLabel>
 #include <QMessageBox>
 #include <QStandardPaths>
 
@@ -581,6 +584,25 @@ FolderWizardSelectiveSync::FolderWizardSelectiveSync(const AccountPtr &account)
         _virtualFilesCheckBox->setChecked(bestAvailableVfsMode() == Vfs::WindowsCfApi);
         layout->addWidget(_virtualFilesCheckBox);
     }
+
+    auto *directionLayout = new QHBoxLayout;
+    directionLayout->addWidget(new QLabel(tr("Sync direction:"), this));
+    _syncDirectionCombo = new QComboBox(this);
+    _syncDirectionCombo->addItem(tr("Sync both ways"), static_cast<int>(SyncDirectionMode::Bidirectional));
+    _syncDirectionCombo->addItem(tr("Upload only (back up this computer to the server)"), static_cast<int>(SyncDirectionMode::UploadOnly));
+    _syncDirectionCombo->addItem(tr("Download only (mirror the server to this computer)"), static_cast<int>(SyncDirectionMode::DownloadOnly));
+    directionLayout->addWidget(_syncDirectionCombo);
+    directionLayout->addStretch();
+    layout->addLayout(directionLayout);
+
+    if (_virtualFilesCheckBox) {
+        connect(_virtualFilesCheckBox, &QCheckBox::checkStateChanged, this, [this](int state) {
+            _syncDirectionCombo->setEnabled(state == Qt::Unchecked);
+            if (state != Qt::Unchecked) {
+                _syncDirectionCombo->setCurrentIndex(0);
+            }
+        });
+    }
 }
 
 FolderWizardSelectiveSync::~FolderWizardSelectiveSync() = default;
@@ -641,6 +663,9 @@ bool FolderWizardSelectiveSync::validatePage()
     }
     wizard()->setProperty("selectiveSyncBlackList", useVirtualFiles ? QVariant() : QVariant(_selectiveSync->createBlackList()));
     wizard()->setProperty("useVirtualFiles", QVariant(useVirtualFiles));
+    const auto syncDirection = useVirtualFiles ? SyncDirectionMode::Bidirectional
+                                                : static_cast<SyncDirectionMode>(_syncDirectionCombo->currentData().toInt());
+    wizard()->setProperty("syncDirectionMode", QVariant(static_cast<int>(syncDirection)));
     return true;
 }
 

@@ -94,6 +94,16 @@ OwncloudAdvancedSetupPage::OwncloudAdvancedSetupPage(OwncloudWizard *wizard)
     });
     connect(_ui.bSelectiveSync, &QAbstractButton::clicked, this, &OwncloudAdvancedSetupPage::slotSelectiveSyncClicked);
 
+    _ui.cbSyncDirection->addItem(tr("Sync both ways"), static_cast<int>(SyncDirectionMode::Bidirectional));
+    _ui.cbSyncDirection->addItem(tr("Upload only (back up this computer to the server)"), static_cast<int>(SyncDirectionMode::UploadOnly));
+    _ui.cbSyncDirection->addItem(tr("Download only (mirror the server to this computer)"), static_cast<int>(SyncDirectionMode::DownloadOnly));
+    connect(_ui.rVirtualFileSync, &QRadioButton::toggled, this, [this](const bool checked) {
+        _ui.cbSyncDirection->setEnabled(!checked);
+        if (checked) {
+            _ui.cbSyncDirection->setCurrentIndex(0);
+        }
+    });
+
     const auto theme = Theme::instance();
     const auto appIcon = theme->applicationIcon();
     const auto appIconSize = Theme::isHidpi() ? 128 : 64;
@@ -411,6 +421,14 @@ QStringList OwncloudAdvancedSetupPage::selectiveSyncBlacklist() const
 bool OwncloudAdvancedSetupPage::useVirtualFileSync() const
 {
     return _ui.rVirtualFileSync->isChecked();
+}
+
+SyncDirectionMode OwncloudAdvancedSetupPage::syncDirection() const
+{
+    if (useVirtualFileSync()) {
+        return SyncDirectionMode::Bidirectional;
+    }
+    return static_cast<SyncDirectionMode>(_ui.cbSyncDirection->currentData().toInt());
 }
 
 bool OwncloudAdvancedSetupPage::isConfirmBigFolderChecked() const

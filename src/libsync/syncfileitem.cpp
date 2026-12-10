@@ -20,6 +20,33 @@ namespace OCC {
 
 Q_LOGGING_CATEGORY(lcFileItem, "nextcloud.sync.fileitem", QtInfoMsg)
 
+QString syncDirectionModeToString(SyncDirectionMode mode)
+{
+    // Note: Strings are used for config and must be stable
+    switch (mode) {
+    case SyncDirectionMode::Bidirectional:
+        return QStringLiteral("bidirectional");
+    case SyncDirectionMode::UploadOnly:
+        return QStringLiteral("uploadOnly");
+    case SyncDirectionMode::DownloadOnly:
+        return QStringLiteral("downloadOnly");
+    }
+    return QStringLiteral("bidirectional");
+}
+
+Optional<SyncDirectionMode> syncDirectionModeFromString(const QString &str)
+{
+    // Note: Strings are used for config and must be stable
+    if (str == QLatin1String("bidirectional")) {
+        return SyncDirectionMode::Bidirectional;
+    } else if (str == QLatin1String("uploadOnly")) {
+        return SyncDirectionMode::UploadOnly;
+    } else if (str == QLatin1String("downloadOnly")) {
+        return SyncDirectionMode::DownloadOnly;
+    }
+    return {};
+}
+
 namespace EncryptionStatusEnums {
 
 ItemEncryptionStatus fromDbEncryptionStatus(JournalDbEncryptionStatus encryptionStatus)

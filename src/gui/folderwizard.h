@@ -26,6 +26,7 @@
 #include "ui_folderwizardtargetpage.h"
 
 class QCheckBox;
+class QComboBox;
 
 namespace OCC {
 
@@ -148,6 +149,7 @@ private slots:
 private:
     SelectiveSyncWidget *_selectiveSync;
     QCheckBox *_virtualFilesCheckBox = nullptr;
+    QComboBox *_syncDirectionCombo = nullptr;
 };
 
 /**

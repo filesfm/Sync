@@ -8,6 +8,7 @@
 
 #include "owncloudlib.h"
 #include "common/vfs.h"
+#include "syncfileitem.h"
 
 #include <QRegularExpression>
 #include <QSharedPointer>
@@ -36,6 +37,9 @@ public:
 
     /** If remotely deleted files are needed to move to trash */
     bool _moveFilesToTrash = false;
+
+    /** Restricts sync to one direction (one-way backup mode) */
+    SyncDirectionMode _syncDirection = SyncDirectionMode::Bidirectional;
 
     /** Create a virtual file for new files instead of downloading. May not be null */
     QSharedPointer<Vfs> _vfs;

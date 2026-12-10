@@ -17,12 +17,28 @@
 
 #include "owncloudlib.h"
 #include "common/syncitemenums.h"
+#include "common/result.h"
 
 namespace OCC {
 
 class SyncFileItem;
 class SyncJournalFileRecord;
 using SyncFileItemPtr = QSharedPointer<SyncFileItem>;
+
+/** Per-folder sync direction restriction.
+ *
+ * UploadOnly / DownloadOnly implement a one-way backup mode: changes in the
+ * blocked direction (including deletes, adds and modifications) are never
+ * propagated, so the two sides are allowed to diverge on purpose.
+ */
+enum class SyncDirectionMode {
+    Bidirectional,
+    UploadOnly,
+    DownloadOnly,
+};
+
+OWNCLOUDSYNC_EXPORT QString syncDirectionModeToString(SyncDirectionMode mode);
+OWNCLOUDSYNC_EXPORT Optional<SyncDirectionMode> syncDirectionModeFromString(const QString &str);
 
 /**
  * @brief The SyncFileItem class

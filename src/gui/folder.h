@@ -64,6 +64,8 @@ public:
     bool ignoreHiddenFiles = false;
     /// Which virtual files setting the folder uses
     Vfs::Mode virtualFilesMode = Vfs::Off;
+    /// Restricts sync to one direction (one-way backup mode)
+    SyncDirectionMode syncDirection = SyncDirectionMode::Bidirectional;
     /// The CLSID where this folder appears in registry for the Explorer navigation pane entry.
     QUuid navigationPaneClsid;
 
@@ -300,6 +302,14 @@ public:
     /** Whether user desires a switch that couldn't be executed yet, see member */
     [[nodiscard]] bool isVfsOnOffSwitchPending() const { return _vfsOnOffPending; }
     void setVfsOnOffSwitchPending(bool pending) { _vfsOnOffPending = pending; }
+
+    /** The folder's sync direction restriction (bidirectional, upload-only, download-only) */
+    [[nodiscard]] SyncDirectionMode syncDirection() const { return _definition.syncDirection; }
+    void setSyncDirection(SyncDirectionMode direction);
+
+    /** Whether user desires a sync direction switch that couldn't be executed yet, see member */
+    [[nodiscard]] bool isDirectionSwitchPending() const { return _directionSwitchPending; }
+    void setDirectionSwitchPending(bool pending) { _directionSwitchPending = pending; }
 
     void switchToVirtualFiles();
 
@@ -560,6 +570,7 @@ private:
      * disabled or different.
      */
     bool _vfsOnOffPending = false;
+    bool _directionSwitchPending = false;
     bool _isInitialSync = false;
 
     /** Whether this folder has just switched to VFS or not

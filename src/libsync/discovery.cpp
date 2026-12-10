@@ -1950,6 +1950,25 @@ void ProcessDirectoryJob::processFileFinalize(
         item->_direction = _dirItem->_direction;
     }
 
+    // One-way sync (backup mode): never propagate data motion in the blocked
+    // direction, so the two sides are allowed to diverge on purpose. Metadata-only
+    // instructions carry no data motion and must still run both ways.
+    if (_discoveryData->_syncOptions._syncDirection != SyncDirectionMode::Bidirectional
+        && (item->_instruction == CSYNC_INSTRUCTION_REMOVE
+            || item->_instruction == CSYNC_INSTRUCTION_NEW
+            || item->_instruction == CSYNC_INSTRUCTION_SYNC
+            || item->_instruction == CSYNC_INSTRUCTION_CONFLICT
+            || item->_instruction == CSYNC_INSTRUCTION_RENAME
+            || item->_instruction == CSYNC_INSTRUCTION_TYPE_CHANGE)) {
+        const auto suppressedDirection = _discoveryData->_syncOptions._syncDirection == SyncDirectionMode::UploadOnly
+            ? SyncFileItem::Down
+            : SyncFileItem::Up;
+        if (item->_direction == suppressedDirection) {
+            item->_instruction = CSYNC_INSTRUCTION_NONE;
+            item->_direction = SyncFileItem::None;
+        }
+    }
+
     {
         const auto isImportantInstruction = item->_instruction != CSYNC_INSTRUCTION_NONE;
         if (isImportantInstruction) {

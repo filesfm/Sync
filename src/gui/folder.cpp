@@ -978,6 +978,16 @@ void Folder::setVirtualFilesEnabled(bool enabled)
     }
 }
 
+void Folder::setSyncDirection(SyncDirectionMode direction)
+{
+    if (direction == _definition.syncDirection) {
+        return;
+    }
+
+    _definition.syncDirection = direction;
+    saveToSettings();
+}
+
 void Folder::setRootPinState(PinState state)
 {
     if (!_vfs->setPinState(QString(), state)) {
@@ -1289,6 +1299,7 @@ SyncOptions Folder::initializeSyncOptions() const
     opt._confirmExternalStorage = cfgFile.confirmExternalStorage();
     opt._moveFilesToTrash = cfgFile.moveToTrash();
     opt._vfs = _vfs;
+    opt._syncDirection = _definition.syncDirection;
 
     const auto capsMaxConcurrentChunkUploads = account->capabilities().maxConcurrentChunkUploads();
     opt._parallelNetworkJobs = capsMaxConcurrentChunkUploads > 0
@@ -1942,6 +1953,7 @@ void FolderDefinition::save(QSettings &settings, const FolderDefinition &folder)
     settings.setValue(QLatin1String("ignoreHiddenFiles"), folder.ignoreHiddenFiles);
 
     settings.setValue(QStringLiteral("virtualFilesMode"), Vfs::modeToString(folder.virtualFilesMode));
+    settings.setValue(QStringLiteral("syncDirectionMode"), syncDirectionModeToString(folder.syncDirection));
 
     // Ensure new vfs modes won't be attempted by older clients
     if (folder.virtualFilesMode == Vfs::WindowsCfApi) {
@@ -1980,6 +1992,16 @@ bool FolderDefinition::load(QSettings &settings, const QString &alias,
         if (settings.value(QLatin1String("usePlaceholders")).toBool()) {
             folder->virtualFilesMode = Vfs::WithSuffix;
             folder->upgradeVfsMode = true; // maybe winvfs is available?
+        }
+    }
+
+    folder->syncDirection = SyncDirectionMode::Bidirectional;
+    const QString syncDirectionString = settings.value(QStringLiteral("syncDirectionMode")).toString();
+    if (!syncDirectionString.isEmpty()) {
+        if (auto direction = syncDirectionModeFromString(syncDirectionString)) {
+            folder->syncDirection = *direction;
+        } else {
+            qCWarning(lcFolder) << "Unknown syncDirectionMode:" << syncDirectionString << "assuming 'bidirectional'";
         }
     }
 

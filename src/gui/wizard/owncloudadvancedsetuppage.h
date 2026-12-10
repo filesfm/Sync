@@ -21,6 +21,7 @@
 #include "wizard/owncloudwizardcommon.h"
 #include "ui_owncloudadvancedsetuppage.h"
 #include "elidedlabel.h"
+#include "syncfileitem.h"
 
 class QProgressIndicator;
 class QNetworkReply;
@@ -46,6 +47,7 @@ public:
     [[nodiscard]] QString localFolder() const;
     [[nodiscard]] QStringList selectiveSyncBlacklist() const;
     [[nodiscard]] bool useVirtualFileSync() const;
+    [[nodiscard]] SyncDirectionMode syncDirection() const;
     [[nodiscard]] bool isConfirmBigFolderChecked() const;
     void setRemoteFolder(const QString &remoteFolder);
     void setMultipleFoldersExist(bool exist);

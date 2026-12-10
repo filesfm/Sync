@@ -25,6 +25,7 @@
 #include "networkjobs.h"
 #include "wizard/owncloudwizardcommon.h"
 #include "accountfwd.h"
+#include "syncfileitem.h"
 
 namespace OCC {
 
@@ -66,6 +67,7 @@ public:
     [[nodiscard]] QString localFolder() const;
     [[nodiscard]] QStringList selectiveSyncBlacklist() const;
     [[nodiscard]] bool useVirtualFileSync() const;
+    [[nodiscard]] SyncDirectionMode syncDirection() const;
     [[nodiscard]] bool isConfirmBigFolderChecked() const;
     [[nodiscard]] bool needsToAcceptTermsOfService() const;
 

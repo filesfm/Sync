@@ -194,6 +194,11 @@ bool OwncloudWizard::useVirtualFileSync() const
     return _advancedSetupPage->useVirtualFileSync();
 }
 
+SyncDirectionMode OwncloudWizard::syncDirection() const
+{
+    return _advancedSetupPage->syncDirection();
+}
+
 bool OwncloudWizard::isConfirmBigFolderChecked() const
 {
     return _advancedSetupPage->isConfirmBigFolderChecked();

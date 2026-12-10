@@ -93,6 +93,7 @@ protected slots:
     void slotEditCurrentLocalIgnoredFiles();
     void slotEnableVfsCurrentFolder();
     void slotDisableVfsCurrentFolder();
+    void slotSetFolderSyncDirection(OCC::SyncDirectionMode direction);
     void slotSetCurrentFolderAvailability(OCC::PinState state);
     void slotSetSubFolderAvailability(OCC::Folder *folder, const QString &path, OCC::PinState state);
     void slotFolderWizardAccepted();

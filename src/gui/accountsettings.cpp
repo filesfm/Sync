@@ -736,6 +736,25 @@ void AccountSettings::slotCustomContextMenuRequested(const QPoint &pos)
         }
     }
 
+    {
+        auto directionMenu = menu->addMenu(tr("Sync direction"));
+        directionMenu->setDisabled(folder->virtualFilesEnabled());
+
+        ac = directionMenu->addAction(tr("Sync both ways"));
+        ac->setCheckable(true);
+        ac->setChecked(folder->syncDirection() == SyncDirectionMode::Bidirectional);
+        connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::Bidirectional); });
+
+        ac = directionMenu->addAction(tr("Upload only (back up this computer to the server)"));
+        ac->setCheckable(true);
+        ac->setChecked(folder->syncDirection() == SyncDirectionMode::UploadOnly);
+        connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::UploadOnly); });
+
+        ac = directionMenu->addAction(tr("Download only (mirror the server to this computer)"));
+        ac->setCheckable(true);
+        ac->setChecked(folder->syncDirection() == SyncDirectionMode::DownloadOnly);
+        connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::DownloadOnly); });
+    }
 
     menu->popup(treeView->mapToGlobal(pos));
 }
@@ -815,6 +834,8 @@ void AccountSettings::slotFolderWizardAccepted()
 
     if (folderWizard->property("useVirtualFiles").toBool()) {
         definition.virtualFilesMode = bestAvailableVfsMode();
+    } else {
+        definition.syncDirection = static_cast<SyncDirectionMode>(folderWizard->property("syncDirectionMode").toInt());
     }
 
     {
@@ -1054,6 +1075,66 @@ void AccountSettings::slotDisableVfsCurrentFolder()
             _ui->_folderList->doItemsLayout();
         } else {
             switchVfsOff();
+        }
+    });
+    msgBox->open();
+}
+
+void AccountSettings::slotSetFolderSyncDirection(SyncDirectionMode direction)
+{
+    const auto folderMan = FolderMan::instance();
+    const auto folder = folderMan->folder(selectedFolderAlias());
+    const auto selected = _ui->_folderList->selectionModel()->currentIndex();
+
+    if (!selected.isValid() || !folder || folder->virtualFilesEnabled()) {
+        return;
+    }
+
+    if (direction == folder->syncDirection()) {
+        return;
+    }
+
+    const auto msgBox = new QMessageBox(
+        QMessageBox::Question,
+        tr("Change sync direction?"),
+        tr("Switching the sync direction for this folder will stop syncing changes in the other "
+           "direction. Files that have already diverged between this computer and the server "
+           "will not be reconciled automatically."
+           "\n\n"
+           "This action will abort any currently running synchronization."));
+    const auto acceptButton = msgBox->addButton(tr("Change"), QMessageBox::AcceptRole);
+    msgBox->addButton(tr("Cancel"), QMessageBox::RejectRole);
+    connect(msgBox, &QMessageBox::finished, msgBox, [this, msgBox, folder, acceptButton, direction] {
+        msgBox->deleteLater();
+        if (msgBox->clickedButton() != acceptButton || !folder) {
+            return;
+        }
+
+        // It is unsafe to switch direction while a sync is running - wait if necessary.
+        const auto connection = std::make_shared<QMetaObject::Connection>();
+        const auto switchDirection = [folder, connection, direction, this]() {
+            if (*connection) {
+                QObject::disconnect(*connection);
+            }
+
+            qCInfo(lcAccountSettings) << "Setting sync direction for folder" << folder->path() << "to" << static_cast<int>(direction);
+
+            folder->setSyncDirection(direction);
+            folder->setDirectionSwitchPending(false);
+            folder->slotNextSyncFullLocalDiscovery();
+
+            FolderMan::instance()->scheduleFolder(folder);
+
+            _ui->_folderList->doItemsLayout();
+        };
+
+        if (folder->isSyncRunning()) {
+            *connection = connect(folder, &Folder::syncFinished, this, switchDirection);
+            folder->setDirectionSwitchPending(true);
+            folder->slotTerminateSync();
+            _ui->_folderList->doItemsLayout();
+        } else {
+            switchDirection();
         }
     });
     msgBox->open();

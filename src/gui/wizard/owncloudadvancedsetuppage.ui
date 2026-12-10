@@ -543,6 +543,33 @@
           </layout>
          </item>
          <item>
+          <layout class="QHBoxLayout" name="lSyncDirection">
+           <item>
+            <widget class="QLabel" name="lSyncDirectionLabel">
+             <property name="text">
+              <string>Sync direction:</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="cbSyncDirection"/>
+           </item>
+           <item>
+            <spacer name="horizontalSpacer_17">
+             <property name="orientation">
+              <enum>Qt::Horizontal</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>40</width>
+               <height>20</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </item>
+         <item>
           <widget class="QWidget" name="resolutionWidget" native="true">
            <property name="sizePolicy">
             <sizepolicy hsizetype="Minimum" vsizetype="Minimum">
