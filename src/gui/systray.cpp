@@ -27,6 +27,7 @@
 
 #include <QCursor>
 #include <QGuiApplication>
+#include <QOperatingSystemVersion>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -435,6 +436,15 @@ bool Systray::useNormalWindow() const
 bool Systray::isOpen() const
 {
     return _isOpen;
+}
+
+bool Systray::usesFluentStyle() const
+{
+#if defined Q_OS_WIN
+    return QOperatingSystemVersion::current().version() >= QOperatingSystemVersion::Windows11.version();
+#else
+    return false;
+#endif
 }
 
 bool Systray::enableAddAccount() const

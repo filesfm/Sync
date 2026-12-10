@@ -144,6 +144,9 @@ Button {
 
             // The macOS style has no spacing between the icon and the label
             Binding { target: addAccountButton; property: "spacing"; value: Style.userLineSpacing; when: accountMenu.isMacOS }
+            // The FluentWinUI3 (Windows 11) style's default padding is excessive for this compact menu
+            Binding { target: addAccountButton; property: "topPadding"; value: 8; when: Systray.usesFluentStyle }
+            Binding { target: addAccountButton; property: "bottomPadding"; value: 8; when: Systray.usesFluentStyle }
         }
 
         MenuSeparator {}
@@ -159,6 +162,9 @@ Button {
             Accessible.role: Accessible.MenuItem
             Accessible.name: Systray.syncIsPaused ? qsTr("Resume sync for all") : qsTr("Pause sync for all")
             Accessible.onPressAction: syncPauseButton.clicked()
+            // The FluentWinUI3 (Windows 11) style's default padding is excessive for this compact menu
+            Binding { target: syncPauseButton; property: "topPadding"; value: 8; when: Systray.usesFluentStyle }
+            Binding { target: syncPauseButton; property: "bottomPadding"; value: 8; when: Systray.usesFluentStyle }
         }
 
         MenuItem {
@@ -170,6 +176,8 @@ Button {
             Accessible.role: Accessible.MenuItem
             Accessible.name: text
             Accessible.onPressAction: settingsButton.clicked()
+            Binding { target: settingsButton; property: "topPadding"; value: 8; when: Systray.usesFluentStyle }
+            Binding { target: settingsButton; property: "bottomPadding"; value: 8; when: Systray.usesFluentStyle }
         }
 
         MenuItem {
@@ -180,7 +188,9 @@ Button {
             onClicked: Systray.shutdown()
             Accessible.role: Accessible.MenuItem
             Accessible.name: text
-            Accessible.onPressAction: exitButton.clicked() 
+            Accessible.onPressAction: exitButton.clicked()
+            Binding { target: exitButton; property: "topPadding"; value: 8; when: Systray.usesFluentStyle }
+            Binding { target: exitButton; property: "bottomPadding"; value: 8; when: Systray.usesFluentStyle }
         }
     }
 

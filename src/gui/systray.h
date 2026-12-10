@@ -72,6 +72,7 @@ class Systray : public QSystemTrayIcon
     Q_PROPERTY(bool anySyncFolders READ anySyncFolders NOTIFY anySyncFoldersChanged)
     Q_PROPERTY(bool isOpen READ isOpen WRITE setIsOpen NOTIFY isOpenChanged)
     Q_PROPERTY(bool enableAddAccount READ enableAddAccount CONSTANT)
+    Q_PROPERTY(bool usesFluentStyle READ usesFluentStyle CONSTANT)
 
 public:
     static Systray *instance();
@@ -94,6 +95,7 @@ public:
     Q_REQUIRED_RESULT bool isOpen() const;
 
     [[nodiscard]] bool enableAddAccount() const;
+    [[nodiscard]] bool usesFluentStyle() const;
 
     [[nodiscard]] QQmlApplicationEngine* trayEngine() const;
 

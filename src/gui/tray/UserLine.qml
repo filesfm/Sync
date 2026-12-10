@@ -190,9 +190,14 @@ AbstractButton {
                         visible: model.isConnected && model.serverHasUserStatus
                         Layout.fillWidth: true
                         Layout.preferredHeight: visible ? implicitHeight : 0
+                        id: setStatusButton
                         text: qsTr("Set status")
                         font.pixelSize: Style.topLinePixelSize
                         hoverEnabled: true
+                        Binding { target: setStatusButton; property: "leftPadding"; value: 14; when: Systray.usesFluentStyle }
+                        Binding { target: setStatusButton; property: "rightPadding"; value: 18; when: Systray.usesFluentStyle }
+                        Binding { target: setStatusButton; property: "topPadding"; value: 8; when: Systray.usesFluentStyle }
+                        Binding { target: setStatusButton; property: "bottomPadding"; value: 8; when: Systray.usesFluentStyle }
                         onClicked: {
                             showUserStatusSelector(index)
                             userMoreButtonMenu.close()
@@ -200,10 +205,15 @@ AbstractButton {
                    }
 
                     ItemDelegate {
+                        id: logOutButton
                         Layout.fillWidth: true
                         text: model.isConnected ? qsTr("Log out") : qsTr("Log in")
                         font.pixelSize: Style.topLinePixelSize
                         hoverEnabled: true
+                        Binding { target: logOutButton; property: "leftPadding"; value: 14; when: Systray.usesFluentStyle }
+                        Binding { target: logOutButton; property: "rightPadding"; value: 18; when: Systray.usesFluentStyle }
+                        Binding { target: logOutButton; property: "topPadding"; value: 8; when: Systray.usesFluentStyle }
+                        Binding { target: logOutButton; property: "bottomPadding"; value: 8; when: Systray.usesFluentStyle }
                         onClicked: {
                             model.isConnected ? UserModel.logout(index) : UserModel.login(index)
                             accountMenu.close()
@@ -220,6 +230,10 @@ AbstractButton {
                         text: qsTr("Remove account")
                         font.pixelSize: Style.topLinePixelSize
                         hoverEnabled: true
+                        Binding { target: removeAccountButton; property: "leftPadding"; value: 14; when: Systray.usesFluentStyle }
+                        Binding { target: removeAccountButton; property: "rightPadding"; value: 18; when: Systray.usesFluentStyle }
+                        Binding { target: removeAccountButton; property: "topPadding"; value: 8; when: Systray.usesFluentStyle }
+                        Binding { target: removeAccountButton; property: "bottomPadding"; value: 8; when: Systray.usesFluentStyle }
                         onClicked: {
                             UserModel.removeAccount(index)
                             accountMenu.close()
