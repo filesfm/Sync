@@ -78,9 +78,9 @@ public:
     void centerWindow();
 
     /**
-     * Shows a dialog explaining the virtual files mode and warning about it
-     * being experimental. Calls the callback with true if enabling was
-     * chosen.
+     * Shows a dialog explaining the virtual files mode and its side effects
+     * on selective sync and running syncs. Calls the callback with true if
+     * enabling was chosen.
      */
     static void askExperimentalVirtualFilesFeature(QWidget *receiver, const std::function<void(bool enable)> &callback);
 

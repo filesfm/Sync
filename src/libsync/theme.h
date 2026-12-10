@@ -597,8 +597,7 @@ public:
     /**
      * @brief Whether to show the option to create folders using "virtual files".
      *
-     * By default, the options are not shown unless experimental options are
-     * manually enabled in the configuration file.
+     * Shown whenever a virtual files backend is available for this platform.
      */
     [[nodiscard]] bool showVirtualFilesOption() const;
 

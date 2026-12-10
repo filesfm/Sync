@@ -449,8 +449,8 @@ void OwncloudWizard::askExperimentalVirtualFilesFeature(QWidget *receiver, const
         return;
     case Vfs::WithSuffix:
         msgBox = new QMessageBox(
-            QMessageBox::Warning,
-            tr("Enable experimental feature?"),
+            QMessageBox::Information,
+            tr("Enable virtual files?"),
             tr("When the \"virtual files\" mode is enabled no files will be downloaded initially. "
                "Instead, a tiny \"%1\" file will be created for each file that exists on the server. "
                "The contents can be downloaded by running these files or by using their context menu."
@@ -459,14 +459,11 @@ void OwncloudWizard::askExperimentalVirtualFilesFeature(QWidget *receiver, const
                "Currently unselected folders will be translated to online-only folders "
                "and your selective sync settings will be reset."
                "\n\n"
-               "Switching to this mode will abort any currently running synchronization."
-               "\n\n"
-               "This is a new, experimental mode. If you decide to use it, please report any "
-               "issues that come up.")
+               "Switching to this mode will abort any currently running synchronization.")
                 .arg(APPLICATION_DOTVIRTUALFILE_SUFFIX),
             QMessageBox::NoButton, receiver);
-        acceptButton = msgBox->addButton(tr("Enable experimental placeholder mode"), QMessageBox::AcceptRole);
-        msgBox->addButton(tr("Stay safe"), QMessageBox::RejectRole);
+        acceptButton = msgBox->addButton(tr("Enable placeholder mode"), QMessageBox::AcceptRole);
+        msgBox->addButton(tr("Cancel"), QMessageBox::RejectRole);
         break;
     case Vfs::XAttr:
     case Vfs::Off:

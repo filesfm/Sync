@@ -1027,8 +1027,7 @@ bool Theme::showVirtualFilesOption() const
     // No virtual files on FreeBSD: hide every control that would enable them.
     return false;
 #endif
-    const auto vfsMode = bestAvailableVfsMode();
-    return ConfigFile().showExperimentalOptions() || vfsMode == Vfs::WindowsCfApi || vfsMode == Vfs::OpenVFS;
+    return bestAvailableVfsMode() != Vfs::Off;
 }
 
 bool Theme::enforceVirtualFilesSyncFolder() const

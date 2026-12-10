@@ -119,7 +119,7 @@ OwncloudAdvancedSetupPage::OwncloudAdvancedSetupPage(OwncloudWizard *wizard)
         _ui.confTraillingSizeLabel->hide();
     }
 
-    QString vfsExperimentalText = tr("(experimental)");
+    QString vfsExperimentalText;
 
     if (
 #ifdef Q_OS_WIN
@@ -132,7 +132,6 @@ OwncloudAdvancedSetupPage::OwncloudAdvancedSetupPage(OwncloudWizard *wizard)
     ) {
         _ui.wSyncStrategy->addLayout(_ui.lVirtualFileSync);
         setRadioChecked(_ui.rVirtualFileSync);
-        vfsExperimentalText = "";
     }
     _ui.rVirtualFileSync->setText(tr("Use &virtual files instead of downloading content immediately %1").arg(vfsExperimentalText));
 }
@@ -291,7 +290,7 @@ void OwncloudAdvancedSetupPage::refreshVirtualFilesAvailibility(const QString &p
     } else {
         QString textArg;
 #ifndef BUILD_FILE_PROVIDER_MODULE
-        textArg = bestAvailableVfsMode() == Vfs::WindowsCfApi ? tr("(recommended)") : tr("(experimental)");
+        textArg = bestAvailableVfsMode() == Vfs::WindowsCfApi ? tr("(recommended)") : QString();
 #endif
         _ui.rVirtualFileSync->setText(tr("Use &virtual files instead of downloading content immediately %1").arg(textArg));
         _ui.rVirtualFileSync->setEnabled(true);
