@@ -14,6 +14,7 @@
 
 #include "asyncimageresponse.h"
 
+#include <QFileInfo>
 #include <QIcon>
 #include <QPainter>
 #include <QSvgRenderer>
