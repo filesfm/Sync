@@ -14,6 +14,7 @@ namespace OCC {
 
 WebFlowCredentialsDialog::WebFlowCredentialsDialog(Account *account, QWidget *parent)
     : QDialog(parent)
+    , _account(account)
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 
@@ -119,6 +120,13 @@ void WebFlowCredentialsDialog::changeEvent(QEvent *e)
 void WebFlowCredentialsDialog::customizeStyle()
 {
     // HINT: Customize dialog's own style here, if necessary in the future (Dark-/Light-Mode switching)
+}
+
+void WebFlowCredentialsDialog::restartAuth()
+{
+    if (_flow2AuthWidget) {
+        _flow2AuthWidget->resetAuth(_account);
+    }
 }
 
 void WebFlowCredentialsDialog::slotShowSettingsDialog()

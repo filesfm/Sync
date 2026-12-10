@@ -163,6 +163,15 @@ void WebFlowCredentials::askFromUser() {
 void WebFlowCredentials::slotAskFromUserCredentialsProvided(const QString &user, const QString &pass, const QString &host) {
     Q_UNUSED(host)
 
+    // Re-authentication must not switch the account to a different user.
+    // Compare case-insensitively and keep the re-entered spelling.
+    if (!_user.isEmpty() && QString::compare(_user, user, Qt::CaseInsensitive) != 0) {
+        qCWarning(lcWebFlowCredentials()) << "Re-authenticated as a different user, rejecting";
+        _askDialog->setError(tr("Please log in with the account: %1").arg(_user));
+        _askDialog->restartAuth();
+        return;
+    }
+
     qCInfo(lcWebFlowCredentials()) << "Obtained a new password";
 
     _user = user;

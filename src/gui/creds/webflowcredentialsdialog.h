@@ -22,6 +22,7 @@ public:
 
     void setInfo(const QString &msg);
     void setError(const QString &error);
+    void restartAuth();
 
 protected:
     void closeEvent(QCloseEvent * e) override;
@@ -40,6 +41,7 @@ signals:
 private:
     void customizeStyle();
 
+    Account *_account = nullptr;
     Flow2AuthWidget *_flow2AuthWidget = nullptr;
 
     QLabel *_errorLabel;
