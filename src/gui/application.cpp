@@ -82,6 +82,7 @@ namespace {
         "  --version, -v              : show version information.\n"
         "  -q --quit                  : quit the running instance\n"
         "  --logwindow, -l            : open a window to show log output.\n"
+        "  --showSettings             : open the settings dialog.\n"
         "  --logfile <filename>       : write log output to file <filename>.\n"
         "  --logdir <name>            : write each sync log output in a new file\n"
         "                               in folder <name>.\n"
@@ -373,6 +374,9 @@ Application::Application(int &argc, char **argv)
     _gui = new ownCloudGui(this);
     if (_showLogWindow) {
         _gui->slotToggleLogBrowser(); // _showLogWindow is set in parseOptions.
+    }
+    if (_showSettingsDialog) {
+        _gui->slotOpenSettingsDialog(); // _showSettingsDialog is set in parseOptions.
     }
 
 #if WITH_LIBCLOUDPROVIDERS
@@ -768,10 +772,14 @@ void Application::slotParseMessage(const QString &msg, QObject *)
         const int lengthOfMsgPrefix = 17;
         QStringList options = msg.mid(lengthOfMsgPrefix).split(QLatin1Char('|'));
         _showLogWindow = false;
+        _showSettingsDialog = false;
         parseOptions(options);
         setupLogging();
         if (_showLogWindow) {
             _gui->slotToggleLogBrowser(); // _showLogWindow is set in parseOptions.
+        }
+        if (_showSettingsDialog) {
+            _gui->slotOpenSettingsDialog(); // _showSettingsDialog is set in parseOptions.
         }
         if (_quitInstance) {
             qApp->quit();
@@ -821,6 +829,8 @@ void Application::parseOptions(const QStringList &options)
             _quitInstance = true;
         } else if (option == QLatin1String("--logwindow") || option == QLatin1String("-l")) {
             _showLogWindow = true;
+        } else if (option == QLatin1String("--showSettings")) {
+            _showSettingsDialog = true;
         } else if (option == QLatin1String("--logfile")) {
             if (it.hasNext() && !it.peekNext().startsWith(QLatin1String("--"))) {
                 _logFile = it.next();

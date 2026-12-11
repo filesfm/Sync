@@ -146,6 +146,7 @@ private:
 
     // options from command line:
     bool _showLogWindow = false;
+    bool _showSettingsDialog = false;
     bool _quitInstance = false;
     QString _logFile;
     QString _logDir;

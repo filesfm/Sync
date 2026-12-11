@@ -125,9 +125,82 @@ jobs:
           path: .smoke-tmp/status/freebsd.json
           if-no-files-found: warn
 
+  autoupdate-windows:
+    name: autoupdate (windows)
+    needs: discover
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pre-last, auto-update via GUI, verify, remove
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ fromJSON(needs.discover.outputs.versions).windows.latest }}
+          PRELAST: ${{ fromJSON(needs.discover.outputs.versions).windows.prelast }}
+          DISCOVERY_ERROR: ${{ fromJSON(needs.discover.outputs.versions).windows.error }}
+        run: bash .github/scripts/smoke-autoupdate.sh windows
+
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: status-autoupdate-windows
+          path: ${{ runner.temp }}/status/autoupdate-windows.json
+          if-no-files-found: warn
+
+  autoupdate-linux:
+    name: autoupdate (linux)
+    needs: discover
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pre-last, auto-update via GUI, verify, remove
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ fromJSON(needs.discover.outputs.versions).linux.latest }}
+          PRELAST: ${{ fromJSON(needs.discover.outputs.versions).linux.prelast }}
+          DISCOVERY_ERROR: ${{ fromJSON(needs.discover.outputs.versions).linux.error }}
+        run: bash .github/scripts/smoke-autoupdate.sh linux
+
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: status-autoupdate-linux
+          path: ${{ runner.temp }}/status/autoupdate-linux.json
+          if-no-files-found: warn
+
+  autoupdate-macos:
+    name: autoupdate (macos)
+    needs: discover
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pre-last, auto-update via GUI, verify, remove
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ fromJSON(needs.discover.outputs.versions).macos.latest }}
+          PRELAST: ${{ fromJSON(needs.discover.outputs.versions).macos.prelast }}
+          DISCOVERY_ERROR: ${{ fromJSON(needs.discover.outputs.versions).macos.error }}
+        run: bash .github/scripts/smoke-autoupdate.sh macos
+
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: status-autoupdate-macos
+          path: ${{ runner.temp }}/status/autoupdate-macos.json
+          if-no-files-found: warn
+
   publish:
     name: Publish badges
-    needs: [discover, smoke, smoke-freebsd]
+    needs: [discover, smoke, smoke-freebsd, autoupdate-windows, autoupdate-linux, autoupdate-macos]
     if: always() && needs.discover.result == 'success'
     runs-on: ubuntu-latest
     permissions:
