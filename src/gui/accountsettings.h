@@ -94,6 +94,7 @@ protected slots:
     void slotEnableVfsCurrentFolder();
     void slotDisableVfsCurrentFolder();
     void slotSetFolderSyncDirection(OCC::SyncDirectionMode direction);
+    void slotShowSyncDirectionMenu(const QPoint &pos, OCC::Folder *folder);
     void slotSetCurrentFolderAvailability(OCC::PinState state);
     void slotSetSubFolderAvailability(OCC::Folder *folder, const QString &path, OCC::PinState state);
     void slotFolderWizardAccepted();

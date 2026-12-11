@@ -166,6 +166,15 @@ protected:
                     FolderStatusDelegate::optionsButtonRect(folderList->visualRect(index),folderList->layoutDirection()).contains(pos))) {
                 shape = Qt::PointingHandCursor;
             }
+            if (shape == Qt::ArrowCursor && model->classify(index) == FolderStatusModel::RootFolder) {
+                const auto alias = model->data(index, FolderStatusDelegate::FolderAliasRole).toString();
+                if (const auto folder = FolderMan::instance()->folder(alias)) {
+                    const auto text = FolderStatusDelegate::syncDirectionButtonText(folder->syncDirection());
+                    if (FolderStatusDelegate::syncDirectionButtonRect(folderList->visualRect(index), folderList->layoutDirection(), text).contains(pos)) {
+                        shape = Qt::PointingHandCursor;
+                    }
+                }
+            }
             folderList->setCursor(shape);
         }
         return QObject::eventFilter(watched, event);
@@ -734,27 +743,30 @@ void AccountSettings::slotCustomContextMenuRequested(const QPoint &pos)
         connect(ac, &QAction::triggered, this, &AccountSettings::slotEnableVfsCurrentFolder);
     }
 
-    {
-        auto directionMenu = menu->addMenu(tr("Sync direction"));
-        directionMenu->setDisabled(folder->virtualFilesEnabled());
-
-        ac = directionMenu->addAction(tr("Sync both ways"));
-        ac->setCheckable(true);
-        ac->setChecked(folder->syncDirection() == SyncDirectionMode::Bidirectional);
-        connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::Bidirectional); });
-
-        ac = directionMenu->addAction(tr("Upload only (back up this computer to the server)"));
-        ac->setCheckable(true);
-        ac->setChecked(folder->syncDirection() == SyncDirectionMode::UploadOnly);
-        connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::UploadOnly); });
-
-        ac = directionMenu->addAction(tr("Download only (mirror the server to this computer)"));
-        ac->setCheckable(true);
-        ac->setChecked(folder->syncDirection() == SyncDirectionMode::DownloadOnly);
-        connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::DownloadOnly); });
-    }
-
     menu->popup(treeView->mapToGlobal(pos));
+}
+
+void AccountSettings::slotShowSyncDirectionMenu(const QPoint &pos, Folder *folder)
+{
+    const auto menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+
+    auto ac = menu->addAction(tr("Sync both ways"));
+    ac->setCheckable(true);
+    ac->setChecked(folder->syncDirection() == SyncDirectionMode::Bidirectional);
+    connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::Bidirectional); });
+
+    ac = menu->addAction(tr("Upload only (back up this computer to the server)"));
+    ac->setCheckable(true);
+    ac->setChecked(folder->syncDirection() == SyncDirectionMode::UploadOnly);
+    connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::UploadOnly); });
+
+    ac = menu->addAction(tr("Download only (mirror the server to this computer)"));
+    ac->setCheckable(true);
+    ac->setChecked(folder->syncDirection() == SyncDirectionMode::DownloadOnly);
+    connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::DownloadOnly); });
+
+    menu->popup(pos);
 }
 
 void AccountSettings::slotFolderListClicked(const QModelIndex &indx)
@@ -789,6 +801,19 @@ void AccountSettings::slotFolderListClicked(const QModelIndex &indx)
         if (FolderStatusDelegate::optionsButtonRect(treeView->visualRect(indx), layoutDirection()).contains(pos)) {
             slotCustomContextMenuRequested(pos);
             return;
+        }
+        const auto alias = _model->data(indx, FolderStatusDelegate::FolderAliasRole).toString();
+        if (const auto folder = FolderMan::instance()->folder(alias)) {
+            const auto text = FolderStatusDelegate::syncDirectionButtonText(folder->syncDirection());
+            if (FolderStatusDelegate::syncDirectionButtonRect(treeView->visualRect(indx), layoutDirection(), text).contains(pos)) {
+                if (folder->virtualFilesEnabled()) {
+                    QToolTip::showText(QCursor::pos(), tr("Not available while virtual files are enabled."), this);
+                } else {
+                    treeView->setCurrentIndex(indx);
+                    slotShowSyncDirectionMenu(QCursor::pos(), folder);
+                }
+                return;
+            }
         }
         if (FolderStatusDelegate::errorsListRect(treeView->visualRect(indx)).contains(pos)) {
             emit showIssuesList(_accountState);

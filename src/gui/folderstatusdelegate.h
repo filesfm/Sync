@@ -16,6 +16,8 @@
 #pragma once
 #include <QStyledItemDelegate>
 
+#include "syncfileitem.h"
+
 namespace OCC {
 
 /**
@@ -48,6 +50,7 @@ public:
 
         AddButton, // 1 = enabled; 2 = disabled
         FolderSyncText,
+        FolderSyncDirectionRole,
         DataRoleCount
 
     };
@@ -64,6 +67,13 @@ public:
     static QRect addButtonRect(QRect within, Qt::LayoutDirection direction);
     static QRect errorsListRect(QRect within);
     static int rootFolderHeightWithoutErrors(const QFontMetrics &fm, const QFontMetrics &aliasFm);
+
+    /**
+     * return the position of the sync direction button, immediately to the
+     * left of the options ("...") button
+     */
+    static QRect syncDirectionButtonRect(QRect within, Qt::LayoutDirection direction, const QString &text);
+    static QString syncDirectionButtonText(SyncDirectionMode mode);
 
 public slots:
     void slotStyleChanged();

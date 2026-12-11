@@ -204,6 +204,12 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
 
     auto optionsButtonVisualRect = optionsButtonRect(option.rect, option.direction);
 
+    const auto syncDirectionRaw = index.data(FolderSyncDirectionRole).toInt();
+    const auto syncDirection = static_cast<SyncDirectionMode>(syncDirectionRaw & 0xff);
+    const auto syncDirectionDisabled = (syncDirectionRaw & 0x100) != 0;
+    const auto syncDirectionText = syncDirectionButtonText(syncDirection);
+    const auto syncDirectionVisualRect = syncDirectionButtonRect(option.rect, option.direction, syncDirectionText);
+
     const auto statusPixmap = statusIcon.pixmap(iconSize, iconSize, syncEnabled ? QIcon::Normal : QIcon::Disabled);
     painter->drawPixmap(QStyle::visualRect(option.direction, option.rect, iconRect).left(), iconRect.top(), statusPixmap);
 
@@ -296,7 +302,8 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
     if (showProgess) {
         const auto fileNameTextHeight = subFm.boundingRect(tr("File")).height();
         constexpr auto barHeight = 7; // same height as quota bar
-        const auto overallWidth = option.rect.right() - aliasMargin - optionsButtonVisualRect.width() - nextToIcon;
+        const auto overallWidth = option.rect.right() - aliasMargin - optionsButtonVisualRect.width()
+            - syncDirectionVisualRect.width() - nextToIcon;
 
         painter->save();
 
@@ -350,6 +357,25 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
         btnOpt.iconSize = QSize(buttonSize, buttonSize);
         QApplication::style()->drawComplexControl(QStyle::CC_ToolButton, &btnOpt, painter);
     }
+
+    {
+        QStyleOptionToolButton btnOpt;
+        btnOpt.state = option.state;
+        btnOpt.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
+        btnOpt.state |= QStyle::State_Raised;
+        if (syncDirectionDisabled) {
+            btnOpt.state &= ~QStyle::State_Enabled;
+        }
+        btnOpt.subControls = QStyle::SC_ToolButton | QStyle::SC_ToolButtonMenu;
+        btnOpt.features = QStyleOptionToolButton::MenuButtonPopup;
+        btnOpt.toolButtonStyle = Qt::ToolButtonTextOnly;
+        btnOpt.text = syncDirectionText;
+        btnOpt.rect = syncDirectionVisualRect;
+        painter->save();
+        painter->setFont(qApp->font("QToolButton"));
+        QApplication::style()->drawComplexControl(QStyle::CC_ToolButton, &btnOpt, painter);
+        painter->restore();
+    }
 }
 
 bool FolderStatusDelegate::editorEvent(QEvent *event, QAbstractItemModel *model,
@@ -394,6 +420,43 @@ QRect FolderStatusDelegate::optionsButtonRect(QRect within, Qt::LayoutDirection 
 
     int margin = QApplication::style()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing);
     QRect r(QPoint(within.right() - size.width() - margin,
+                within.top() + within.height() / 2 - size.height() / 2),
+        size);
+    return QStyle::visualRect(direction, within, r);
+}
+
+QString FolderStatusDelegate::syncDirectionButtonText(SyncDirectionMode mode)
+{
+    switch (mode) {
+    case SyncDirectionMode::UploadOnly:
+        return tr("Upload only");
+    case SyncDirectionMode::DownloadOnly:
+        return tr("Download only");
+    case SyncDirectionMode::Bidirectional:
+        break;
+    }
+    return tr("Both ways");
+}
+
+QRect FolderStatusDelegate::syncDirectionButtonRect(QRect within, Qt::LayoutDirection direction, const QString &text)
+{
+    QFont font = QFont();
+    QFont aliasFont = makeAliasFont(font);
+    QFontMetrics fm(font);
+    QFontMetrics aliasFm(aliasFont);
+    within.setHeight(FolderStatusDelegate::rootFolderHeightWithoutErrors(fm, aliasFm));
+
+    QStyleOptionToolButton opt;
+    opt.text = text;
+    opt.features = QStyleOptionToolButton::MenuButtonPopup;
+    const auto fontMetrics = QFontMetrics(qApp->font("QToolButton"));
+    const auto buttonIconSize = QApplication::style()->pixelMetric(QStyle::PM_ButtonIconSize);
+    const auto contentSize = fontMetrics.size(Qt::TextSingleLine, text) + QSize(buttonIconSize, 0);
+    QSize size = QApplication::style()->sizeFromContents(QStyle::CT_ToolButton, &opt, contentSize);
+
+    const auto optionsSize = optionsButtonRect(within, direction).size();
+    int margin = QApplication::style()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing);
+    QRect r(QPoint(within.right() - optionsSize.width() - 2 * margin - size.width(),
                 within.top() + within.height() / 2 - size.height() / 2),
         size);
     return QStyle::visualRect(direction, within, r);
