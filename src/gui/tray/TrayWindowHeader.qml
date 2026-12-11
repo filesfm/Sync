@@ -163,10 +163,10 @@ Rectangle {
             Layout.preferredWidth: Style.trayWindowHeaderHeight
             Layout.fillHeight: true
 
-            onClicked: UserModel.openUrlExternally("https://chat.files.fm")
+            onClicked: UserModel.openUrlExternally("https://files.fm/agents/#/new")
 
             Accessible.role: Accessible.Button
-            Accessible.name: qsTr("AI Chat")
+            Accessible.name: qsTr("AI Agents")
             Accessible.onPressAction: chatButton.clicked()
         }
     }
