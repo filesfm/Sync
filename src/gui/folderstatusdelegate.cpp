@@ -40,6 +40,17 @@ namespace {
 #ifdef Q_OS_MACOS
     const auto backupStyle = QStyleFactory::create("Fusion");
 #endif
+
+    // QMacStyle cannot draw a widgetless MenuButtonPopup tool button (the menu
+    // arrow ends up outside the button), so the row buttons use Fusion there.
+    QStyle *rowButtonStyle()
+    {
+#ifdef Q_OS_MACOS
+        return backupStyle;
+#else
+        return QApplication::style();
+#endif
+    }
 }
 
 namespace OCC {
@@ -355,7 +366,7 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
         btnOpt.icon = _iconMore;
         const auto buttonSize = QApplication::style()->pixelMetric(QStyle::PM_ButtonIconSize);
         btnOpt.iconSize = QSize(buttonSize, buttonSize);
-        QApplication::style()->drawComplexControl(QStyle::CC_ToolButton, &btnOpt, painter);
+        rowButtonStyle()->drawComplexControl(QStyle::CC_ToolButton, &btnOpt, painter);
     }
 
     {
@@ -370,10 +381,11 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
         btnOpt.features = QStyleOptionToolButton::MenuButtonPopup;
         btnOpt.toolButtonStyle = Qt::ToolButtonTextOnly;
         btnOpt.text = syncDirectionText;
+        btnOpt.font = qApp->font("QToolButton");
         btnOpt.rect = syncDirectionVisualRect;
         painter->save();
         painter->setFont(qApp->font("QToolButton"));
-        QApplication::style()->drawComplexControl(QStyle::CC_ToolButton, &btnOpt, painter);
+        rowButtonStyle()->drawComplexControl(QStyle::CC_ToolButton, &btnOpt, painter);
         painter->restore();
     }
 }
@@ -414,11 +426,11 @@ QRect FolderStatusDelegate::optionsButtonRect(QRect within, Qt::LayoutDirection 
     within.setHeight(FolderStatusDelegate::rootFolderHeightWithoutErrors(fm, aliasFm));
 
     QStyleOptionToolButton opt;
-    int e = QApplication::style()->pixelMetric(QStyle::PM_ButtonIconSize);
+    int e = rowButtonStyle()->pixelMetric(QStyle::PM_ButtonIconSize);
     opt.rect.setSize(QSize(e,e));
-    QSize size = QApplication::style()->sizeFromContents(QStyle::CT_ToolButton, &opt, opt.rect.size());
+    QSize size = rowButtonStyle()->sizeFromContents(QStyle::CT_ToolButton, &opt, opt.rect.size());
 
-    int margin = QApplication::style()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing);
+    int margin = rowButtonStyle()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing);
     QRect r(QPoint(within.right() - size.width() - margin,
                 within.top() + within.height() / 2 - size.height() / 2),
         size);
@@ -448,14 +460,15 @@ QRect FolderStatusDelegate::syncDirectionButtonRect(QRect within, Qt::LayoutDire
 
     QStyleOptionToolButton opt;
     opt.text = text;
+    opt.font = qApp->font("QToolButton");
     opt.features = QStyleOptionToolButton::MenuButtonPopup;
     const auto fontMetrics = QFontMetrics(qApp->font("QToolButton"));
-    const auto buttonIconSize = QApplication::style()->pixelMetric(QStyle::PM_ButtonIconSize);
+    const auto buttonIconSize = rowButtonStyle()->pixelMetric(QStyle::PM_ButtonIconSize);
     const auto contentSize = fontMetrics.size(Qt::TextSingleLine, text) + QSize(buttonIconSize, 0);
-    QSize size = QApplication::style()->sizeFromContents(QStyle::CT_ToolButton, &opt, contentSize);
+    QSize size = rowButtonStyle()->sizeFromContents(QStyle::CT_ToolButton, &opt, contentSize);
 
     const auto optionsSize = optionsButtonRect(within, direction).size();
-    int margin = QApplication::style()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing);
+    int margin = rowButtonStyle()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing);
     QRect r(QPoint(within.right() - optionsSize.width() - 2 * margin - size.width(),
                 within.top() + within.height() / 2 - size.height() / 2),
         size);
