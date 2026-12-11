@@ -1,42 +1,48 @@
 # shellcheck shell=bash
-# macOS row of the README tables. Sourced by smoke-package.sh.
+# macOS row of the README tables: the signed .pkg installer from the GitHub release.
+# Sourced by smoke-package.sh.
+
+PKG_RECEIPT_ID="com.files.fm.sync"
+APP_PATH="/Applications/Files.fm Sync 2027.app"
+
 prepare() {
   :
 }
 
+download() {
+  gh release download "v$1" -R filesfm/Sync --pattern "files_fm_sync-$1.pkg" --clobber
+}
+
 install_latest() {
-  brew install --cask filesfm/macos/files-fm-sync
+  download "$LATEST"
+  sudo installer -pkg "files_fm_sync-$LATEST.pkg" -target /
 }
 
 install_prelast() {
-  # Homebrew cannot pin a cask version and refuses casks outside a tap, so the tapped
-  # cask file is replaced with the one from PRELAST_REF for this install, then restored.
-  local tap
-  tap=$(brew --repo filesfm/macos)
-  gh api -H 'Accept: application/vnd.github.raw' \
-    "repos/filesfm/homebrew-macos/contents/Casks/files-fm-sync.rb?ref=$PRELAST_REF" > "$tap/Casks/files-fm-sync.rb"
-  HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask filesfm/macos/files-fm-sync
-  git -C "$tap" checkout -- Casks/files-fm-sync.rb
+  download "$PRELAST"
+  sudo installer -pkg "files_fm_sync-$PRELAST.pkg" -target /
 }
 
 update() {
-  brew upgrade --cask filesfm/macos/files-fm-sync
+  download "$LATEST"
+  sudo installer -pkg "files_fm_sync-$LATEST.pkg" -target /
 }
 
 remove() {
-  brew uninstall --cask filesfm/macos/files-fm-sync
+  sudo rm -rf "$APP_PATH"
+  sudo pkgutil --forget "$PKG_RECEIPT_ID" >/dev/null 2>&1 || true
 }
 
 installed_version() {
-  brew list --cask --versions files-fm-sync 2>/dev/null | awk '{print $2}' || true
+  pkgutil --pkg-info "$PKG_RECEIPT_ID" 2>/dev/null | awk '/^version:/{print $2}'
 }
 
 is_installed() {
-  brew list --cask files-fm-sync >/dev/null 2>&1
+  pkgutil --pkg-info "$PKG_RECEIPT_ID" >/dev/null 2>&1
 }
 
 app_path() {
   local exe
-  exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "/Applications/Files.fm Sync 2027.app/Contents/Info.plist")
-  echo "/Applications/Files.fm Sync 2027.app/Contents/MacOS/$exe"
+  exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Contents/Info.plist")
+  echo "$APP_PATH/Contents/MacOS/$exe"
 }

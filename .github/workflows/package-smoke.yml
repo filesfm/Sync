@@ -36,7 +36,6 @@ jobs:
     name: ${{ matrix.key }}
     needs: discover
     runs-on: ${{ matrix.runs-on }}
-    container: ${{ matrix.container }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,15 +44,12 @@ jobs:
             runs-on: macos-latest
           - key: windows
             runs-on: windows-latest
-          - key: fedora
-            runs-on: ubuntu-latest
-            container: fedora:44
-          - key: ubuntu
-            runs-on: ubuntu-latest
+          - key: windows-arm64
+            runs-on: windows-11-arm
           - key: linux
             runs-on: ubuntu-latest
-          - key: snap
-            runs-on: ubuntu-latest
+          - key: linux-aarch64
+            runs-on: ubuntu-24.04-arm
 
     steps:
       - name: Checkout
@@ -66,7 +62,6 @@ jobs:
           KEY: ${{ matrix.key }}
           LATEST: ${{ fromJSON(needs.discover.outputs.versions)[matrix.key].latest }}
           PRELAST: ${{ fromJSON(needs.discover.outputs.versions)[matrix.key].prelast }}
-          PRELAST_REF: ${{ fromJSON(needs.discover.outputs.versions)[matrix.key].prelast_ref }}
           DISCOVERY_ERROR: ${{ fromJSON(needs.discover.outputs.versions)[matrix.key].error }}
         run: bash .github/scripts/smoke-package.sh "$KEY"
 
@@ -78,9 +73,61 @@ jobs:
           path: ${{ runner.temp }}/status/${{ matrix.key }}.json
           if-no-files-found: warn
 
+  smoke-freebsd:
+    name: freebsd
+    needs: discover
+    # GitHub has no FreeBSD runner: the same approach as release.yml's own
+    # FreeBSD build, a FreeBSD VM nested inside an ubuntu-latest runner.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install, run, update and remove
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: '15.1'
+          usesh: true
+          envs: 'LATEST PRELAST DISCOVERY_ERROR'
+          # The bundle deliberately excludes the graphics stack (see the EXCLUDE
+          # list in admin/freebsd/make-bundle.sh), on the assumption that a real
+          # desktop already has it; this bare VM needs it installed to even
+          # start the binary, let alone render through the "offscreen" QPA.
+          prepare: |
+            pkg install -y bash curl mesa-libs libglvnd libdrm libxcb libX11 libXext libxshmfence wayland fontconfig freetype2
+          run: |
+            set -eu
+            # RUNNER_TEMP is a host-runner concept the VM doesn't set; point it at
+            # the checked-out workspace, which the VM and host runner both see,
+            # so the status JSON below is where the host-side steps below expect it.
+            export RUNNER_TEMP="$PWD/.smoke-tmp"
+            # The VM action only syncs guest files back to the host when this
+            # script exits 0, so a smoke-test failure must not fail this step
+            # itself -- the next (host-side) step re-raises it from the status
+            # JSON once it has safely made it out of the VM.
+            bash .github/scripts/smoke-package.sh freebsd || true
+        env:
+          LATEST: ${{ fromJSON(needs.discover.outputs.versions).freebsd.latest }}
+          PRELAST: ${{ fromJSON(needs.discover.outputs.versions).freebsd.prelast }}
+          DISCOVERY_ERROR: ${{ fromJSON(needs.discover.outputs.versions).freebsd.error }}
+
+      - name: Check status
+        run: |
+          status=$(jq -r '.status // "missing"' .smoke-tmp/status/freebsd.json 2>/dev/null || echo missing)
+          echo "freebsd: $status"
+          [ "$status" = "passing" ] || [ "$status" = "skipped" ]
+
+      - name: Upload status
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: status-freebsd
+          path: .smoke-tmp/status/freebsd.json
+          if-no-files-found: warn
+
   publish:
     name: Publish badges
-    needs: [discover, smoke]
+    needs: [discover, smoke, smoke-freebsd]
     if: always() && needs.discover.result == 'success'
     runs-on: ubuntu-latest
     permissions:

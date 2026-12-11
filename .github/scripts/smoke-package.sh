@@ -3,7 +3,7 @@
 #   install latest -> run 20 s -> remove -> install pre-last -> run 20 s
 #   -> update -> run 20 s -> remove.
 # Usage: smoke-package.sh <key>
-# Env from package_versions.py: LATEST, PRELAST, PRELAST_REF, DISCOVERY_ERROR.
+# Env from package_versions.py: LATEST, PRELAST, DISCOVERY_ERROR.
 # Writes ${RUNNER_TEMP}/status/<key>.json with passing, failing or skipped.
 set -euo pipefail
 
@@ -35,10 +35,16 @@ step() {
   echo "==> $key: $*"
 }
 
+normalize_version() {
+  # The leading x.y.z numeric part: trims noise like a Windows installer's
+  # extra 4th build field (e.g. "3.16.48.142").
+  grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' <<<"$1" || true
+}
+
 expect_version() {
   local got
   got=$(installed_version)
-  if [ "$got" != "$1" ]; then
+  if [ "$(normalize_version "$got")" != "$(normalize_version "$1")" ]; then
     fail "expected version $1 installed, found '${got:-none}'"
   fi
 }
@@ -76,9 +82,9 @@ expect_version "$LATEST"
 run_app
 
 # Packages whose channel exposes version history (install_prelast is defined)
-# also get the pre-last-install -> update cycle. Channels with no history API
-# (e.g. Snap) only get the install/remove check above and skip straight to
-# the final removal below.
+# also get the pre-last-install -> update cycle. A channel with no history API
+# would only get the install/remove check above and skip straight to the
+# final removal below; all current channels define install_prelast.
 if declare -f install_prelast >/dev/null; then
   step "remove"
   remove

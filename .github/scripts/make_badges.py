@@ -13,10 +13,10 @@ import sys
 NAMES = {
     "macos": "macOS",
     "windows": "Windows",
-    "fedora": "Fedora",
-    "ubuntu": "Ubuntu",
+    "windows-arm64": "Windows (arm64)",
     "linux": "Linux",
-    "snap": "Snap",
+    "linux-aarch64": "Linux (aarch64)",
+    "freebsd": "FreeBSD",
 }
 STATUS_COLORS = {"passing": "brightgreen", "failing": "red", "skipped": "yellow"}
 

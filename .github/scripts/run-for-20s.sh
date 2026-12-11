@@ -10,7 +10,7 @@ log=$(mktemp)
 
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*)
-    powershell -NoProfile -ExecutionPolicy Bypass -File "$(dirname "$0")/run-for-20s.ps1" \
+    powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$(dirname "$0")/run-for-20s.ps1")" \
       -App "$(cygpath -w "$app")" -Seconds "$seconds" -Log "$(cygpath -w "$log")"
     exit 0
     ;;
