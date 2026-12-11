@@ -85,12 +85,25 @@ Systray::Systray()
     setUserNotificationCenterDelegate();
     checkNotificationAuth(MacNotificationAuthorizationOptions::Default); // No provisional auth, ask user explicitly first time
     registerNotificationCategories(QString(tr("Download")));
-#elif !defined(Q_OS_MACOS)
+#endif
+
     connect(AccountManager::instance(), &AccountManager::accountAdded,
         this, &Systray::setupContextMenu);
     connect(AccountManager::instance(), &AccountManager::accountRemoved,
         this, &Systray::setupContextMenu);
     setupContextMenu();
+
+#ifdef Q_OS_MACOS
+    // A menu attached with setContextMenu() opens on every click on macOS,
+    // which would hide the tray window, so show it on right-click only.
+    connect(this, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+        if (reason != QSystemTrayIcon::Context || !_contextMenu) {
+            return;
+        }
+        hideWindow();
+        const auto iconRect = geometry();
+        _contextMenu->popup(iconRect.isValid() ? iconRect.bottomLeft() : QCursor::pos());
+    });
 #endif
 
     connect(UserModel::instance(), &UserModel::currentUserChanged,
@@ -180,7 +193,9 @@ void Systray::setupContextMenu()
     _contextMenu = new QMenu();
     // NOTE: for reasons unclear, setting the the new menu after adding all the actions
     // will not work on GNOME, as the old menu will not be correctly replaced.
+#ifndef Q_OS_MACOS
     setContextMenu(_contextMenu);
+#endif
 
     if (AccountManager::instance()->accounts().isEmpty()) {
         _contextMenu->addAction(tr("Add account"), this, &Systray::openAccountWizard);
