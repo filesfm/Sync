@@ -595,6 +595,17 @@
 				</dict>
 				<dict>
 					<key>ICPRESENTATION_CHAPTER_VIEW_CONTROLLER_CLASS</key>
+					<string>ICPresentationViewInstallerPluginController</string>
+					<key>ICPRESENTATION_CHAPTER_VIEW_CONTROLLER_INSTALLERPLUGIN_PATH</key>
+					<dict>
+						<key>PATH</key>
+						<string>@CMAKE_CURRENT_BINARY_DIR@/installer-plugin/MaintenancePane.bundle</string>
+						<key>PATH_TYPE</key>
+						<integer>0</integer>
+					</dict>
+				</dict>
+				<dict>
+					<key>ICPRESENTATION_CHAPTER_VIEW_CONTROLLER_CLASS</key>
 					<string>ICPresentationViewReadMeController</string>
 					<key>INSTALLER_PLUGIN</key>
 					<string>ReadMe</string>

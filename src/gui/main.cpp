@@ -131,6 +131,10 @@ int main(int argc, char **argv)
         app.showVersion();
         return 0;
     }
+    if (app.uninstallOnly()) {
+        app.runUninstallCleanup();
+        return 0;
+    }
 
 // check a environment variable for core dumps
 #ifdef Q_OS_UNIX

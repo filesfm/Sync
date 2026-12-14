@@ -1,0 +1,246 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Files.fm
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// "Repair or remove" step of the macOS installer, the counterpart of the Windows MSI
+// maintenance screen. The step only loads when the app is already installed.
+// Repair continues with the normal installation; Remove runs uninstall.sh as root
+// after a single administrator prompt.
+
+#import <Cocoa/Cocoa.h>
+#import <InstallerPlugins/InstallerPlugins.h>
+#include <unistd.h>
+
+static NSString *infoValue(NSBundle *bundle, NSString *key)
+{
+    return [bundle objectForInfoDictionaryKey:key] ?: @"";
+}
+
+@interface MaintenancePane : InstallerPane
+@end
+
+@implementation MaintenancePane {
+    NSString *_appName;
+    NSTextField *_subtitle;
+    NSButton *_repairButton;
+    NSTextField *_repairText;
+    NSButton *_removeButton;
+    NSTextField *_removeText;
+    NSProgressIndicator *_spinner;
+    NSTextField *_status;
+    NSButton *_closeButton;
+    BOOL _removing;
+}
+
+static NSTextField *wrappingLabel(NSString *text, NSRect frame)
+{
+    NSTextField *label = [NSTextField wrappingLabelWithString:text];
+    label.frame = frame;
+    label.selectable = NO;
+    return label;
+}
+
+- (instancetype)initWithSection:(id)parent
+{
+    if (!(self = [super initWithSection:parent])) {
+        return nil;
+    }
+
+    NSBundle *bundle = [NSBundle bundleForClass:self.class];
+    _appName = infoValue(bundle, @"FFAppName");
+
+    // Installer gives a plugin pane 418 x 330 points.
+    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 418, 330)];
+
+    _subtitle = wrappingLabel([NSString stringWithFormat:@"%@ is already installed on this Mac. Select the operation you wish to perform.", _appName],
+                              NSMakeRect(20, 270, 378, 40));
+    [view addSubview:_subtitle];
+
+    _repairButton = [NSButton buttonWithTitle:@"Repair" target:self action:@selector(repair:)];
+    _repairButton.frame = NSMakeRect(16, 222, 130, 32);
+    [view addSubview:_repairButton];
+    _repairText = wrappingLabel([NSString stringWithFormat:@"Reinstalls %@ to fix missing or damaged files. Your accounts, settings and synced files are kept.", _appName],
+                                NSMakeRect(40, 178, 358, 40));
+    [view addSubview:_repairText];
+
+    _removeButton = [NSButton buttonWithTitle:@"Remove" target:self action:@selector(remove:)];
+    _removeButton.frame = NSMakeRect(16, 128, 130, 32);
+    [view addSubview:_removeButton];
+    _removeText = wrappingLabel([NSString stringWithFormat:@"Removes %@ from this Mac. Your settings and synced files are kept.", _appName],
+                                NSMakeRect(40, 84, 358, 40));
+    [view addSubview:_removeText];
+
+    _spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 40, 16, 16)];
+    _spinner.style = NSProgressIndicatorStyleSpinning;
+    _spinner.controlSize = NSControlSizeSmall;
+    _spinner.displayedWhenStopped = NO;
+    [view addSubview:_spinner];
+
+    _status = wrappingLabel(@"", NSMakeRect(44, 20, 354, 56));
+    [view addSubview:_status];
+
+    _closeButton = [NSButton buttonWithTitle:@"Close Installer" target:self action:@selector(closeInstaller:)];
+    _closeButton.frame = NSMakeRect(16, 200, 160, 32);
+    _closeButton.hidden = YES;
+    [view addSubview:_closeButton];
+
+    self.contentView = view;
+    return self;
+}
+
+- (NSString *)title
+{
+    return @"Repair or remove installation";
+}
+
+- (void)willEnterPane:(InstallerSectionDirection)dir
+{
+    // Like the MSI: nothing goes ahead until Repair or Remove is chosen.
+    self.nextEnabled = NO;
+}
+
+- (void)repair:(id)sender
+{
+    self.nextEnabled = YES;
+    [self gotoNextPane];
+}
+
+- (void)remove:(id)sender
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = [NSString stringWithFormat:@"Remove %@?", _appName];
+    alert.informativeText = @"The app, its Finder sidebar entries, its login item and its Finder extension will be removed. "
+                            @"Your settings, logins and synced files are kept. You will be asked for an administrator password.";
+    [alert addButtonWithTitle:@"Remove"];
+    [alert addButtonWithTitle:@"Cancel"];
+    alert.buttons.firstObject.hasDestructiveAction = YES;
+
+    [alert beginSheetModalForWindow:self.contentView.window completionHandler:^(NSModalResponse response) {
+        if (response == NSAlertFirstButtonReturn) {
+            [self runUninstall];
+        }
+    }];
+}
+
+- (void)setBusy:(BOOL)busy
+{
+    _removing = busy;
+    _repairButton.enabled = !busy;
+    _removeButton.enabled = !busy;
+    self.previousEnabled = !busy;
+    if (busy) {
+        [_spinner startAnimation:nil];
+    } else {
+        [_spinner stopAnimation:nil];
+    }
+}
+
+- (void)runUninstall
+{
+    [self setBusy:YES];
+    _status.stringValue = [NSString stringWithFormat:@"Removing %@…", _appName];
+
+    NSString *script = [[NSBundle bundleForClass:self.class] pathForResource:@"uninstall" ofType:@"sh"];
+    NSString *logPath = [NSHomeDirectory() stringByAppendingPathComponent:
+                                               [NSString stringWithFormat:@"Library/Logs/%@ uninstall.log", _appName]];
+    NSString *uid = [NSString stringWithFormat:@"%u", getuid()];
+    NSString *user = NSUserName();
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        // One administrator prompt; the script itself runs the per-user steps as this user.
+        NSString *const doShellScript = @"do shell script \"/bin/bash \" & quoted form of item 1 of argv & \" \" & quoted form of item 2 of argv & \" \" "
+                                        @"& quoted form of item 3 of argv & \" >> \" & quoted form of item 4 of argv & \" 2>&1\" with administrator privileges";
+        NSTask *task = [[NSTask alloc] init];
+        task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/osascript"];
+        task.arguments = @[
+            @"-e", @"on run argv",
+            @"-e", doShellScript,
+            @"-e", @"end run",
+            script ?: @"", uid, user, logPath,
+        ];
+        NSPipe *errors = [NSPipe pipe];
+        task.standardError = errors;
+        task.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+
+        NSError *error = nil;
+        int status = -1;
+        NSString *errorText = @"";
+        if (script && [task launchAndReturnError:&error]) {
+            NSData *errorData = [errors.fileHandleForReading readDataToEndOfFile];
+            [task waitUntilExit];
+            status = task.terminationStatus;
+            errorText = [[NSString alloc] initWithData:errorData encoding:NSUTF8StringEncoding] ?: @"";
+        } else {
+            errorText = error.localizedDescription ?: @"The uninstall script is missing from the installer.";
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self uninstallFinished:status errorText:errorText logPath:logPath];
+        });
+    });
+}
+
+- (void)uninstallFinished:(int)status errorText:(NSString *)errorText logPath:(NSString *)logPath
+{
+    [self setBusy:NO];
+
+    if (status == 0) {
+        _subtitle.hidden = YES;
+        _repairButton.hidden = YES;
+        _repairText.hidden = YES;
+        _removeButton.hidden = YES;
+        _removeText.hidden = YES;
+        _status.frame = NSMakeRect(20, 240, 378, 70);
+        _status.stringValue = [NSString stringWithFormat:@"%@ was removed from this Mac.\n\nYour settings and synced files were kept.", _appName];
+        _closeButton.hidden = NO;
+        self.previousEnabled = NO;
+        self.nextEnabled = NO;
+        return;
+    }
+
+    // -128 is "User canceled" from the administrator prompt.
+    if ([errorText containsString:@"(-128)"]) {
+        _status.stringValue = @"Removal was cancelled. Nothing was changed.";
+        return;
+    }
+
+    _status.stringValue = [NSString stringWithFormat:@"%@ could not be removed. Details are in “%@”.",
+                                                     _appName, [logPath stringByAbbreviatingWithTildeInPath]];
+}
+
+- (BOOL)shouldExitPane:(InstallerSectionDirection)dir
+{
+    return !_removing;
+}
+
+- (void)closeInstaller:(id)sender
+{
+    [NSApp terminate:nil];
+}
+
+@end
+
+@interface MaintenanceSection : InstallerSection
+@end
+
+@implementation MaintenanceSection {
+    InstallerPane *_pane;
+}
+
+// Only offer Repair / Remove when the app is already installed, like the MSI maintenance mode.
+- (BOOL)shouldLoad
+{
+    NSString *appPath = infoValue([NSBundle bundleForClass:self.class], @"FFAppPath");
+    return appPath.length > 0 && [[NSFileManager defaultManager] fileExistsAtPath:appPath];
+}
+
+- (InstallerPane *)firstPane
+{
+    if (!_pane) {
+        _pane = [[MaintenancePane alloc] initWithSection:self];
+    }
+    return _pane;
+}
+
+@end

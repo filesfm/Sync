@@ -4,7 +4,7 @@
 # http://s.sudre.free.fr/Software/Packages/about.html
 #
 
-[ "$#" -lt 2 ] && echo "Usage: create_mac_pkg.sh <CMAKE_INSTALL_DIR> <build dir> <installer sign identity>" && exit
+[ "$#" -lt 2 ] && echo "Usage: create_mac_pkg.sh <CMAKE_INSTALL_DIR> <build dir> <installer sign identity> <application sign identity>" && exit
 
 # the path of installation must be given as parameter
 if [ -z "$1" ]; then
@@ -20,6 +20,7 @@ fi
 install_path="$1"
 build_path="$2"
 identity="$3"
+app_identity="$4"
 prjfile=$build_path/admin/osx/macosx.pkgproj
 
 # The name of the installer package
@@ -31,6 +32,15 @@ installer_file_tbz="$installer.pkg.tbz"
 
 # set the installer name to the copied prj config file
 /usr/local/bin/packagesutil --file $prjfile set project name "$installer"
+
+# Sign the installer's "Repair or remove" plugin: notarization rejects unsigned code in the pkg.
+plugin="$build_path/admin/osx/installer-plugin/MaintenancePane.bundle"
+if [ -n "$app_identity" ]; then
+  codesign --force --options runtime --timestamp --sign "$app_identity" "$plugin" || exit 4
+else
+  echo "No application certificate given, signing the installer plugin ad-hoc"
+  codesign --force --sign - "$plugin" || exit 4
+fi
 
 # The command line tool of the "Packages" tool, see link above.
 pkgbuild=/usr/local/bin/packagesbuild

@@ -101,7 +101,11 @@ namespace {
         "  --remotedirpath            : (optional) path to a remote subfolder when creating an account via command-line.\n"
         "  --serverurl                : a server URL to use when creating an account via command-line.\n"
         "  --forcelegacyconfigimport  : forcefully import account configurations from legacy clients (if available).\n"
-        "  --reverse            : use a reverse layout direction.\n";
+        "  --reverse            : use a reverse layout direction.\n"
+#ifdef Q_OS_MACOS
+        "  --uninstall          : remove the sync folders from the Finder sidebar and the login item, then exit (used by the installer's Remove action).\n"
+#endif
+        ;
 
     QString applicationTrPath()
     {
@@ -268,6 +272,14 @@ Application::Application(int &argc, char **argv)
 
     setApplicationName(_theme->appName());
     setWindowIcon(_theme->applicationIcon());
+
+#ifdef Q_OS_MACOS
+    // The installer's Remove action runs us headless: don't create, migrate or otherwise touch the config.
+    if (arguments().contains(QStringLiteral("--uninstall"))) {
+        _uninstallOnly = true;
+        return;
+    }
+#endif
 
     if (!ConfigFile().exists()) {
         ConfigFile configFile;
@@ -1092,6 +1104,39 @@ bool Application::giveHelp()
 bool Application::versionOnly()
 {
     return _versionOnly;
+}
+
+bool Application::uninstallOnly() const
+{
+    return _uninstallOnly;
+}
+
+void Application::runUninstallCleanup()
+{
+#ifdef Q_OS_MACOS
+    // Mirror the Windows MSI uninstall: take the sync folders out of the Finder sidebar and
+    // drop the login item, but keep the config, credentials and synced files.
+    const auto settings = ConfigFile::settingsWithGroup(QStringLiteral("Accounts"));
+    const auto accountIds = settings->childGroups();
+    for (const auto &accountId : accountIds) {
+        settings->beginGroup(accountId);
+        for (const auto &foldersGroup : {QStringLiteral("Folders"), QStringLiteral("FoldersWithPlaceholders")}) {
+            settings->beginGroup(foldersGroup);
+            const auto folderAliases = settings->childGroups();
+            for (const auto &folderAlias : folderAliases) {
+                const auto localPath = settings->value(folderAlias + QStringLiteral("/localPath")).toString();
+                if (!localPath.isEmpty()) {
+                    qCInfo(lcApplication) << "Removing Finder sidebar entry for" << localPath;
+                    Utility::removeFavLink(localPath);
+                }
+            }
+            settings->endGroup();
+        }
+        settings->endGroup();
+    }
+
+    Utility::setLaunchOnStartup(_theme->appName(), _theme->appNameGUI(), false);
+#endif
 }
 
 void Application::showMainDialog()
