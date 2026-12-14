@@ -67,6 +67,7 @@
 #include <QRandomGenerator>
 #include <QThreadPool>
 #include <QHttp2Configuration>
+#include <QProcess>
 
 class QSocket;
 
@@ -104,6 +105,9 @@ namespace {
         "  --reverse            : use a reverse layout direction.\n"
 #ifdef Q_OS_MACOS
         "  --uninstall          : remove the sync folders from the Finder sidebar and the login item, then exit (used by the installer's Remove action).\n"
+#elif defined(Q_OS_LINUX)
+        "  --uninstall          : disable autostart, then exit (used by the installer's Remove action).\n"
+        "  --maintenance        : show the Repair or Remove dialog (used by the installer's maintenance menu entry).\n"
 #endif
         ;
 
@@ -277,6 +281,15 @@ Application::Application(int &argc, char **argv)
     // The installer's Remove action runs us headless: don't create, migrate or otherwise touch the config.
     if (arguments().contains(QStringLiteral("--uninstall"))) {
         _uninstallOnly = true;
+        return;
+    }
+#elif defined(Q_OS_LINUX)
+    if (arguments().contains(QStringLiteral("--uninstall"))) {
+        _uninstallOnly = true;
+        return;
+    }
+    if (arguments().contains(QStringLiteral("--maintenance"))) {
+        _maintenanceOnly = true;
         return;
     }
 #endif
@@ -1136,8 +1149,57 @@ void Application::runUninstallCleanup()
     }
 
     Utility::setLaunchOnStartup(_theme->appName(), _theme->appNameGUI(), false);
+#elif defined(Q_OS_LINUX)
+    Utility::setLaunchOnStartup(_theme->appName(), _theme->appNameGUI(), false);
 #endif
 }
+
+#if defined(Q_OS_LINUX)
+bool Application::maintenanceOnly() const
+{
+    return _maintenanceOnly;
+}
+
+void Application::runMaintenanceDialog()
+{
+    const auto appDir = QCoreApplication::applicationDirPath();
+    const auto appName = _theme->appNameGUI();
+
+    QMessageBox box(QMessageBox::Question,
+        tr("Repair or remove %1").arg(appName),
+        tr("%1 is already installed. Select the operation you wish to perform.\n\n"
+           "Repair reinstalls %1 to fix missing or damaged files. Your accounts, settings and synced files are kept.\n\n"
+           "Remove removes %1 from this computer. Your settings and synced files are kept.")
+            .arg(appName));
+    auto *repairButton = box.addButton(tr("Repair"), QMessageBox::AcceptRole);
+    auto *removeButton = box.addButton(tr("Remove"), QMessageBox::DestructiveRole);
+    box.addButton(QMessageBox::Cancel);
+    box.exec();
+
+    QString script;
+    if (box.clickedButton() == repairButton) {
+        script = appDir + QStringLiteral("/../libexec/repair.sh");
+    } else if (box.clickedButton() == removeButton) {
+        script = appDir + QStringLiteral("/../libexec/remove.sh");
+    } else {
+        return;
+    }
+
+    QProcess process;
+    process.start(QStringLiteral("pkexec"), {script});
+    process.waitForFinished(-1);
+
+    if (process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0) {
+        QMessageBox::information(nullptr, appName,
+            box.clickedButton() == repairButton
+                ? tr("%1 was repaired.").arg(appName)
+                : tr("%1 was removed from this computer.\n\nYour settings and synced files were kept.").arg(appName));
+    } else {
+        QMessageBox::warning(nullptr, appName,
+            tr("The operation did not complete.\n\n%1").arg(QString::fromUtf8(process.readAllStandardError())));
+    }
+}
+#endif
 
 void Application::showMainDialog()
 {

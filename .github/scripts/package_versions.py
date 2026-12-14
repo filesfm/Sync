@@ -21,6 +21,7 @@ ASSET_NAME = {
     "windows-arm64": "files_fm_sync-{version}-arm64.msi",
     "linux": "files_fm_sync-{version}.AppImage",
     "linux-aarch64": "files_fm_sync-{version}-aarch64.AppImage",
+    "linux-installer": "files_fm_sync-{version}-x86_64.run",
     "freebsd": "files_fm_sync-{version}-freebsd15-amd64.tar.xz",
 }
 

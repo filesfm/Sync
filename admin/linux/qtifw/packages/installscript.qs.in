@@ -1,0 +1,16 @@
+function Component() {
+}
+
+Component.prototype.createOperations = function() {
+    component.createOperations();
+
+    component.addOperation("Copy",
+        "@QTIFW_TARGET_DIR@/extra/applications/@LINUX_APPLICATION_ID@.desktop",
+        "/usr/share/applications/@LINUX_APPLICATION_ID@.desktop");
+    component.addOperation("Copy",
+        "@QTIFW_TARGET_DIR@/extra/applications/@LINUX_APPLICATION_ID@-maintenance.desktop",
+        "/usr/share/applications/@LINUX_APPLICATION_ID@-maintenance.desktop");
+    component.addOperation("Execute",
+        "sh", "-c",
+        "update-desktop-database /usr/share/applications >/dev/null 2>&1; gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1; true");
+}

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Repair or Remove @APPLICATION_NAME@
+Exec=@QTIFW_TARGET_DIR@/bin/@APPLICATION_EXECUTABLE@ --maintenance
+Icon=@QTIFW_ICON_PATH@
+Terminal=false
+Categories=Utility;

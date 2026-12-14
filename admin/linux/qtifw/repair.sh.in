@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+APP="@APPLICATION_EXECUTABLE@"
+TARGETDIR="@QTIFW_TARGET_DIR@"
+PKGID="@QTIFW_PACKAGE_ID@"
+
+pkill -x "$APP" 2>/dev/null || true
+sleep 1
+pkill -9 -x "$APP" 2>/dev/null || true
+
+TMP=$(mktemp)
+cp "$TARGETDIR/maintenancetool" "$TMP"
+chmod +x "$TMP"
+
+"$TARGETDIR/maintenancetool" --al --am -c purge
+"$TMP" --al --am -c -t "$TARGETDIR" in "$PKGID"
+rm -f "$TMP"

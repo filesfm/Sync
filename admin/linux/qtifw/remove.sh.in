@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+APP="@APPLICATION_EXECUTABLE@"
+TARGETDIR="@QTIFW_TARGET_DIR@"
+LINUX_APP_ID="@LINUX_APPLICATION_ID@"
+
+if [ -n "$PKEXEC_UID" ]; then
+    USER_HOME=$(getent passwd "$PKEXEC_UID" | cut -d: -f6)
+    if [ -n "$USER_HOME" ] && [ -f "$USER_HOME/.config/autostart/$LINUX_APP_ID.desktop" ]; then
+        rm -f "$USER_HOME/.config/autostart/$LINUX_APP_ID.desktop"
+    fi
+fi
+
+pkill -x "$APP" 2>/dev/null || true
+sleep 1
+pkill -9 -x "$APP" 2>/dev/null || true
+
+"$TARGETDIR/maintenancetool" --al --am -c purge

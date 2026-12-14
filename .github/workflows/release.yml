@@ -298,6 +298,231 @@ jobs:
           path: dist/*.AppImage
           if-no-files-found: error
 
+  # Qt Installer Framework .run installer, built on its own runner/container
+  # rather than reusing the appimage job's build: kept fully independent so
+  # neither job's steps constrain the other's.
+  linux-installer:
+    name: Linux installer
+    runs-on: ubuntu-latest
+    container:
+      image: rockylinux/rockylinux:8
+    env:
+      QT_ROOT_DIR: /opt/qt/6.8.3/gcc_64
+      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/lib64/pkgconfig
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Install Linux build/runtime dependencies
+        run: |
+          dnf install -y epel-release
+          /usr/bin/crb enable
+          dnf install -y \
+            git tar which file findutils patchelf fuse-libs \
+            python3.11 python3.11-pip gcc-toolset-13 meson \
+            autoconf automake libtool pkgconf-pkg-config \
+            openssl-devel sqlite-devel libsecret-devel \
+            alsa-lib-devel nss libatomic \
+            mesa-libGL-devel libxkbcommon libxkbcommon-x11 libX11-devel libxkbfile-devel \
+            xcb-util-cursor xcb-util xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
+            glib2-devel dbus-devel \
+            zlib-devel bzip2-devel xz-devel libzstd-devel \
+            librsvg2-tools
+
+      - name: Add gcc-toolset-13 to PATH
+        run: echo "/opt/rh/gcc-toolset-13/root/usr/bin" >> "$GITHUB_PATH"
+
+      - name: Install cmake, ninja and aqtinstall via pip
+        run: python3.11 -m pip install cmake ninja aqtinstall
+
+      - name: Install Qt via aqtinstall
+        run: |
+          python3.11 -m aqt install-qt linux desktop 6.8.3 linux_gcc_64 \
+            -m qt5compat qtwebsockets qtshadertools \
+            -O /opt/qt
+          echo "$QT_ROOT_DIR/bin" >> "$GITHUB_PATH"
+
+      - name: Install the Qt Installer Framework tool
+        run: python3.11 -m aqt install-tool linux desktop tools_ifw qt.tools.ifw.47 -O "$HOME/.local/qtifw"
+
+      - name: Build and install extra-cmake-modules
+        run: |
+          git clone --depth 1 https://invent.kde.org/frameworks/extra-cmake-modules.git "$RUNNER_TEMP/ecm"
+          cmake -S "$RUNNER_TEMP/ecm" -B "$RUNNER_TEMP/ecm-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build "$RUNNER_TEMP/ecm-build" --parallel "$(nproc)"
+          cmake --install "$RUNNER_TEMP/ecm-build"
+
+      - name: Build and install KF6Archive
+        run: |
+          git clone --branch v6.24.0 --depth 1 https://invent.kde.org/frameworks/karchive.git "$RUNNER_TEMP/karchive"
+          cmake -S "$RUNNER_TEMP/karchive" -B "$RUNNER_TEMP/karchive-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_WITH_QT6=ON \
+            -DBUILD_TESTING=OFF \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build "$RUNNER_TEMP/karchive-build" --parallel "$(nproc)"
+          cmake --install "$RUNNER_TEMP/karchive-build"
+
+      - name: Build and install qtkeychain
+        run: |
+          git clone --depth 1 https://github.com/frankosterfeld/qtkeychain.git "$RUNNER_TEMP/qtkeychain"
+          cmake -S "$RUNNER_TEMP/qtkeychain" -B "$RUNNER_TEMP/qtkeychain-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_WITH_QT6=ON \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build "$RUNNER_TEMP/qtkeychain-build" --parallel "$(nproc)"
+          cmake --install "$RUNNER_TEMP/qtkeychain-build"
+
+      - name: Build and install libp11
+        run: |
+          git clone --depth 1 https://github.com/OpenSC/libp11.git "$RUNNER_TEMP/libp11"
+          cd "$RUNNER_TEMP/libp11"
+          ./bootstrap
+          ./configure --prefix=/usr/local
+          make -j"$(nproc)"
+          make install
+
+      - name: Build and install libcloudproviders
+        run: |
+          git clone --branch 0.3.6 --depth 1 https://gitlab.gnome.org/GNOME/libcloudproviders.git "$RUNNER_TEMP/libcloudproviders"
+          meson setup "$RUNNER_TEMP/libcloudproviders-build" "$RUNNER_TEMP/libcloudproviders" \
+            --prefix=/usr/local \
+            -Dintrospection=false \
+            -Dvapigen=false
+          ninja -C "$RUNNER_TEMP/libcloudproviders-build" install
+
+      - name: Refresh dynamic linker cache
+        run: ldconfig
+
+      - name: Configure, compile and install
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          cmake -S "$GITHUB_WORKSPACE" -B "$GITHUB_WORKSPACE/build" -G Ninja \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DBUILD_TESTING=OFF \
+            -DBUILD_UPDATER=ON \
+            -DBUILD_APPIMAGE_UPDATER=ON \
+            -DBUILD_LINUX_INSTALLER=ON \
+            -DAPPLICATION_UPDATE_URL="$UPDATE_URL" \
+            -DMIRALL_VERSION_BUILD="${GITHUB_RUN_NUMBER}" \
+            -DMIRALL_VERSION_SUFFIX=""
+          cmake --build "$GITHUB_WORKSPACE/build" --parallel "$(nproc)"
+          DESTDIR="$RUNNER_TEMP/installer-root" cmake --install "$GITHUB_WORKSPACE/build"
+
+      - name: Deploy Qt and system dependencies with linuxdeploy
+        env:
+          STAGING: ${{ runner.temp }}/installer-root
+          APPDIR: ${{ runner.temp }}/InstallerAppDir
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          mkdir -p "$HOME/.local/linuxdeploy-tools"
+          curl -sL -o "$HOME/.local/linuxdeploy-tools/linuxdeploy.AppImage" \
+            "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
+          curl -sL -o "$HOME/.local/linuxdeploy-tools/linuxdeploy-plugin-qt.AppImage" \
+            "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+          chmod +x "$HOME/.local/linuxdeploy-tools/linuxdeploy.AppImage" "$HOME/.local/linuxdeploy-tools/linuxdeploy-plugin-qt.AppImage"
+
+          DESKTOP_FILE="$(find "$STAGING/usr/local/share/applications" -name '*.desktop' | head -n1)"
+          ICON_FILE="$STAGING/usr/local/share/icons/hicolor/512x512/apps/files_fm_sync.png"
+
+          sed -i -e 's/\[org.freedesktop.CloudProviders\]/[X-org.freedesktop.CloudProviders]/' \
+                 -e 's/Implements=org.freedesktop.CloudProviders/Implements=X-org.freedesktop.CloudProviders/' \
+                 "$DESKTOP_FILE"
+
+          LD_LIBRARY_PATH="$STAGING/usr/local/lib:/usr/local/lib64:/usr/local/lib:$QT_ROOT_DIR/lib" \
+            "$HOME/.local/linuxdeploy-tools/linuxdeploy.AppImage" \
+            --appdir="$APPDIR" \
+            --executable="$STAGING/usr/local/bin/files_fm_sync" \
+            --desktop-file="$DESKTOP_FILE" \
+            --icon-file="$ICON_FILE"
+
+          QMAKE="$QT_ROOT_DIR/bin/qmake" \
+          QML_SOURCES_PATHS="$GITHUB_WORKSPACE/src/gui" \
+          LD_LIBRARY_PATH="$STAGING/usr/local/lib:/usr/local/lib64:/usr/local/lib:$QT_ROOT_DIR/lib:$QT_ROOT_DIR/plugins/sqldrivers" \
+            "$HOME/.local/linuxdeploy-tools/linuxdeploy-plugin-qt.AppImage" --appdir="$APPDIR" \
+            --exclude-library="libqsqlmimer.so" \
+            --exclude-library="libqsqlpsql.so" \
+            --exclude-library="libqsqlodbc.so" \
+            --exclude-library="libqsqlmysql.so" \
+            --exclude-library="libqtposition_nmea.so"
+
+      - name: Assemble the installer payload directory
+        env:
+          STAGING: ${{ runner.temp }}/installer-root
+          APPDIR: ${{ runner.temp }}/InstallerAppDir
+        run: |
+          cp "$STAGING/usr/local/bin/files_fm_synccmd" "$APPDIR/usr/bin/files_fm_synccmd"
+          cp "$STAGING/usr/local/bin/files_fm_sync" "$APPDIR/usr/bin/files_fm_sync"
+          cp "$(find "$STAGING/usr/local/etc" -name 'sync-exclude.lst')" "$APPDIR/usr/bin/sync-exclude.lst"
+          # shellcheck disable=SC2016
+          patchelf --set-rpath '$ORIGIN/../lib' "$APPDIR/usr/bin/files_fm_sync"
+          # shellcheck disable=SC2016
+          patchelf --set-rpath '$ORIGIN/../lib' "$APPDIR/usr/bin/files_fm_synccmd"
+
+          mkdir -p "$APPDIR/usr/plugins"
+          cp "$(find "$STAGING" -name 'files_fm_syncsync_vfs_suffix.so')" "$APPDIR/usr/plugins/files_fm_syncsync_vfs_suffix.so"
+          cp "$(find "$STAGING" -name 'files_fm_syncsync_vfs_xattr.so')" "$APPDIR/usr/plugins/files_fm_syncsync_vfs_xattr.so"
+
+          mkdir -p "$APPDIR/usr/share/caja-python"
+          mkdir -p "$APPDIR/usr/share/nemo-python"
+          mkdir -p "$APPDIR/usr/share/nautilus-python"
+          cp "$STAGING/usr/local/share/caja-python/extensions/syncstate-Files.fm Sync 2027.py" "$APPDIR/usr/share/caja-python"
+          cp "$STAGING/usr/local/share/nemo-python/extensions/syncstate-Files.fm Sync 2027.py" "$APPDIR/usr/share/nemo-python"
+          cp "$STAGING/usr/local/share/nautilus-python/extensions/syncstate-Files.fm Sync 2027.py" "$APPDIR/usr/share/nautilus-python"
+
+      - name: Trim unused Qt Quick Controls styles and translations, strip binaries
+        env:
+          APPDIR: ${{ runner.temp }}/InstallerAppDir
+        run: |
+          rm -rf "$APPDIR/usr/qml/QtQuick/Controls/FluentWinUI3" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Material" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Universal" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/Imagine" \
+                 "$APPDIR/usr/qml/QtQuick/Controls/designer"
+          rm -f "$APPDIR"/usr/lib/libQt6QuickControls2FluentWinUI3StyleImpl.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Material*.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Universal*.so* \
+                "$APPDIR"/usr/lib/libQt6QuickControls2Imagine*.so*
+
+          find "$APPDIR/usr/translations" -name '*.qm' -delete
+
+          strip --strip-unneeded \
+                "$APPDIR/usr/bin/files_fm_sync" \
+                "$APPDIR/usr/bin/files_fm_synccmd" \
+                "$APPDIR/usr/plugins/files_fm_syncsync_vfs_suffix.so" \
+                "$APPDIR/usr/plugins/files_fm_syncsync_vfs_xattr.so"
+
+      - name: Package the Linux installer with Qt Installer Framework
+        env:
+          STAGING: ${{ runner.temp }}/installer-root/usr/local
+          APPDIR: ${{ runner.temp }}/InstallerAppDir
+          VERSION: ${{ github.ref_name }}
+        run: |
+          BINARYCREATOR=$(find "$HOME/.local/qtifw" -name binarycreator -type f | head -n1)
+          mkdir -p dist
+          chmod +x "$STAGING/share/qtifw-linux/create_linux_installer.sh"
+          "$STAGING/share/qtifw-linux/create_linux_installer.sh" \
+            "$STAGING/share/qtifw-linux" \
+            "$APPDIR" \
+            "dist/files_fm_sync-${VERSION#v}-x86_64.run" \
+            "$BINARYCREATOR"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-installer
+          path: dist/*.run
+          if-no-files-found: error
+
   # aarch64 AppImage, cross-compiled on the x86_64 runner.
   #
   # Compilation (the expensive part) uses Ubuntu's native x86_64 ->
@@ -1846,7 +2071,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [appimage, appimage-aarch64, macos, windows, windows-arm64, freebsd]
+    needs: [appimage, appimage-aarch64, linux-installer, macos, windows, windows-arm64, freebsd]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

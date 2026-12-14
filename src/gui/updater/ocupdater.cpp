@@ -17,6 +17,7 @@
 #include "common/utility.h"
 #include "guiutility.h"
 #include "accessmanager.h"
+#include "config.h"
 
 #include "updater/ocupdater.h"
 
@@ -221,6 +222,14 @@ void OCUpdater::slotStartInstaller()
             QProcess::startDetached(bundlePath + QStringLiteral("/files_fm_sync"), QStringList{ "--update",
                 QString::number(QCoreApplication::applicationPid()) });
         }
+    } else if (updateFile.endsWith(".run", Qt::CaseInsensitive)) {
+        auto quoteForSh = [](QString path) {
+            return path.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+        };
+        const auto command = QStringLiteral("pkexec '%1' --al --am -c in %2; '%3' &")
+                                  .arg(quoteForSh(updateFile), QLatin1String(APPLICATION_REV_DOMAIN),
+                                      quoteForSh(QCoreApplication::applicationFilePath()));
+        QProcess::startDetached(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), command});
     } else if(updateFile.endsWith(".exe")) {
         QProcess::startDetached(updateFile, QStringList() << "/S"
                                                           << "/launch");

@@ -71,12 +71,14 @@ public:
     [[nodiscard]] bool backgroundMode() const;
     bool versionOnly(); // only display the version?
     void showVersion();
-    [[nodiscard]] bool uninstallOnly() const; // only clean up system integration for the macOS uninstaller?
+    [[nodiscard]] bool uninstallOnly() const; // only clean up system integration for the installer's Remove action?
     void runUninstallCleanup();
 
 #if defined(Q_OS_LINUX)
     [[nodiscard]] bool isRunning() const;
     bool sendMessage(const QString &message);
+    [[nodiscard]] bool maintenanceOnly() const;
+    void runMaintenanceDialog();
 #endif
 
     void showMainDialog();
@@ -144,6 +146,9 @@ private:
     bool _helpOnly = false;
     bool _versionOnly = false;
     bool _uninstallOnly = false;
+#if defined(Q_OS_LINUX)
+    bool _maintenanceOnly = false;
+#endif
 
     QElapsedTimer _startedAt;
 

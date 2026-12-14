@@ -20,6 +20,7 @@
 #include "updater/sparkleupdater.h"
 #include "updater/ocupdater.h"
 #include "updater/appimageupdater.h"
+#include "updater/qtifwupdater.h"
 
 #include "theme.h"
 #include "common/utility.h"
@@ -77,7 +78,13 @@ QUrl Updater::updateUrl()
     urlQuery.addQueryItem(QLatin1String("msi"), QLatin1String("true"));
 #endif
 #if defined(Q_OS_LINUX) && defined(BUILD_APPIMAGE_UPDATER)
-    urlQuery.addQueryItem(QLatin1String("appimage"), QLatin1String("true"));
+    if (qEnvironmentVariableIsEmpty("APPIMAGE")) {
+        if (QtIfwUpdater::isQtIfwInstall()) {
+            urlQuery.addQueryItem(QLatin1String("installer"), QLatin1String("true"));
+        }
+    } else {
+        urlQuery.addQueryItem(QLatin1String("appimage"), QLatin1String("true"));
+    }
 #endif
 #if defined(Q_OS_FREEBSD) && defined(BUILD_APPIMAGE_UPDATER)
     urlQuery.addQueryItem(QLatin1String("tarball"), QLatin1String("true"));
@@ -156,7 +163,11 @@ Updater *Updater::create()
     // Also for MSI
     return new NSISUpdater(url);
 #elif (defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)) && defined(BUILD_APPIMAGE_UPDATER)
-    // AppImage on Linux, self-contained tarball on FreeBSD
+#if defined(Q_OS_LINUX)
+    if (qEnvironmentVariableIsEmpty("APPIMAGE") && QtIfwUpdater::isQtIfwInstall()) {
+        return new QtIfwUpdater(url);
+    }
+#endif
     return new AppImageUpdater(url);
 #else
     // the best we can do is notify about updates

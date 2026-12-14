@@ -244,6 +244,8 @@ IF(BUILD_UPDATER)
         updater/updater.cpp
         updater/appimageupdater.h
         updater/appimageupdater.cpp
+        updater/qtifwupdater.h
+        updater/qtifwupdater.cpp
     )
 endif()
 

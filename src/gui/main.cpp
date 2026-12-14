@@ -135,6 +135,12 @@ int main(int argc, char **argv)
         app.runUninstallCleanup();
         return 0;
     }
+#if defined(Q_OS_LINUX)
+    if (app.maintenanceOnly()) {
+        app.runMaintenanceDialog();
+        return 0;
+    }
+#endif
 
 // check a environment variable for core dumps
 #ifdef Q_OS_UNIX

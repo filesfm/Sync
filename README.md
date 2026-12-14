@@ -17,6 +17,7 @@ Files.fm Sync is a desktop client that keeps local folders continuously synchron
 | Windows (.msi, arm64) | ![Windows arm64 version](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Fwindows-arm64-version.json) | [![Windows arm64 test](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Fwindows-arm64-status.json)](https://github.com/filesfm/Sync/actions/workflows/package-smoke.yml) |
 | Linux (AppImage) | ![Linux version](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Flinux-version.json)     | [![Linux test](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Flinux-status.json)](https://github.com/filesfm/Sync/actions/workflows/package-smoke.yml)     |
 | Linux (AppImage, aarch64) | ![Linux aarch64 version](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Flinux-aarch64-version.json) | [![Linux aarch64 test](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Flinux-aarch64-status.json)](https://github.com/filesfm/Sync/actions/workflows/package-smoke.yml) |
+| Linux (.run installer) | ![Linux installer version](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Flinux-installer-version.json) | [![Linux installer test](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Flinux-installer-status.json)](https://github.com/filesfm/Sync/actions/workflows/package-smoke.yml) |
 | FreeBSD (.tar.xz) | ![FreeBSD version](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Ffreebsd-version.json) | [![FreeBSD test](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffilesfm%2FSync%2Fpackage-status%2Fbadges%2Ffreebsd-status.json)](https://github.com/filesfm/Sync/actions/workflows/package-smoke.yml) |
 
 ## Contents
@@ -43,6 +44,7 @@ Files.fm Sync is a desktop client that keeps local folders continuously synchron
 | macOS (.pkg)      | Download from the latest release, e.g. `files_fm_sync-3.16.48.pkg`, and open it.                   |
 | Windows (.msi)    | Download from the latest release, e.g. `files_fm_sync-3.16.48.msi`, and run it.                    |
 | Linux (AppImage)  | Download from the latest release, e.g. `files_fm_sync-3.16.48.AppImage`, then `chmod +x` and run it. |
+| Linux (.run installer) | Download from the latest release, e.g. `files_fm_sync-3.16.48-x86_64.run`, `chmod +x` it and run it. Installs to `/opt/files_fm_sync`. |
 | FreeBSD (.tar.xz) | Download from the latest release, e.g. `files_fm_sync-3.16.48-freebsd15-amd64.tar.xz`, and extract it. |
 
 ---
@@ -54,4 +56,5 @@ Files.fm Sync is a desktop client that keeps local folders continuously synchron
 | macOS (.pkg)      | Delete `/Applications/Files.fm Sync 2027.app`.                                                      |
 | Windows (.msi)    | Uninstall "Files.fm Sync 2027" from "Apps & features", or run the `.msi` again and choose Remove.    |
 | Linux (AppImage)  | Delete the `.AppImage` file.                                                                         |
+| Linux (.run installer) | Run the "Repair or Remove Files.fm Sync 2027" menu entry and choose Remove, or run `/opt/files_fm_sync/maintenancetool --al --am -c purge`. |
 | FreeBSD (.tar.xz) | Delete the extracted directory.                                                                      |

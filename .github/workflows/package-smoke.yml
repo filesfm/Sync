@@ -50,6 +50,8 @@ jobs:
             runs-on: ubuntu-latest
           - key: linux-aarch64
             runs-on: ubuntu-24.04-arm
+          - key: linux-installer
+            runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
