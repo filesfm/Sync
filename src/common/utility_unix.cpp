@@ -52,7 +52,28 @@ void Utility::setupFavLink(const QString &folder)
 
 void Utility::removeFavLink(const QString &folder)
 {
-    Q_UNUSED(folder)
+    // Nautilus: remove from ~/.config/gtk-3.0/bookmarks
+    QFile gtkBookmarks(QDir::homePath() + QLatin1String("/.config/gtk-3.0/bookmarks"));
+    const auto folderUrl = QUrl::fromLocalFile(folder).toEncoded();
+    if (!gtkBookmarks.open(QFile::ReadWrite)) {
+        qCWarning(lcUtility).nospace() << "failed to remove fav link"
+            << " folder=" << folder
+            << " error=" << gtkBookmarks.error()
+            << " errorString=" << gtkBookmarks.errorString();
+        return;
+    }
+
+    const auto lines = gtkBookmarks.readAll().split('\n');
+    QByteArray newContent;
+    for (const auto &line : lines) {
+        if (line.isEmpty() || line == folderUrl || (line.startsWith(folderUrl) && line.at(folderUrl.size()) == ' ')) {
+            continue;
+        }
+        newContent += line + '\n';
+    }
+
+    gtkBookmarks.resize(0);
+    gtkBookmarks.write(newContent);
 }
 
 // returns the autostart directory the linux way
