@@ -39,5 +39,12 @@
                     Execute="deferred"
                     Impersonate="yes" />
 
+        <CustomAction Id="RemoveAppDataAndSettings"
+                    Return="ignore"
+                    BinaryKey="NCMsiHelper"
+                    DllEntry="RemoveAppDataAndSettings"
+                    Execute="deferred"
+                    Impersonate="yes" />
+
     </Fragment>
 </Wix>

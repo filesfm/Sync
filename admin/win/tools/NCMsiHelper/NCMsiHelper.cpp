@@ -82,3 +82,24 @@ HRESULT NCMSIHELPER_API DoRemoveNavigationPaneEntries(int argc, LPWSTR *argv)
 
     return S_OK;
 }
+
+HRESULT NCMSIHELPER_API DoRemoveAppDataAndSettings(int argc, LPWSTR *argv)
+{
+    if (argc != 1) {
+        return HRESULT_FROM_WIN32(ERROR_INVALID_PARAMETER);
+    }
+
+    const auto appName = std::wstring(argv[0]);
+
+    if (appName.empty()) {
+        return HRESULT_FROM_WIN32(ERROR_INVALID_PARAMETER);
+    }
+
+    LogResult(S_OK, "Removing '%ls' settings, logs, cache and autostart entry for the current user.", appName.data());
+
+    Utility::removeAppDataAndSettings(appName);
+
+    LogResult(S_OK, "Finished.");
+
+    return S_OK;
+}

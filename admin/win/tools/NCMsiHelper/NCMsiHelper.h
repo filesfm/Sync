@@ -87,6 +87,20 @@ HRESULT NCMSIHELPER_API DoExecNsisUninstaller(int argc, LPWSTR *argv);
 HRESULT NCMSIHELPER_API DoRemoveNavigationPaneEntries(int argc, LPWSTR *argv);
 
 /**
+ * Deletes the app's own settings/cache folder and its autostart ("Run") entry.
+ * Used by the installer's "Full Remove" action, on top of the normal uninstall.
+ *
+ * argc MUST be 1.
+ *
+ * argv[0] is APPLICATION_NAME, e.g. "Nextcloud"
+ *
+ * @param argc  The count of valid arguments in argv.
+ * @param argv  An array of string arguments for the function.
+ * @return Returns an HRESULT indicating success or failure.
+ */
+HRESULT NCMSIHELPER_API DoRemoveAppDataAndSettings(int argc, LPWSTR *argv);
+
+/**
  *  Standardized function prototype for NCMsiHelper.
  *
  *  Functions in NCMsiHelper can be called through the MSI Custom

@@ -2,13 +2,23 @@
 set -e
 
 APP="@APPLICATION_EXECUTABLE@"
+APP_NAME="@APPLICATION_NAME@"
 TARGETDIR="@QTIFW_TARGET_DIR@"
 LINUX_APP_ID="@LINUX_APPLICATION_ID@"
+
+FULL=0
+if [ "$1" = "--full" ]; then
+    FULL=1
+fi
 
 if [ -n "$PKEXEC_UID" ]; then
     USER_HOME=$(getent passwd "$PKEXEC_UID" | cut -d: -f6)
     if [ -n "$USER_HOME" ] && [ -f "$USER_HOME/.config/autostart/$LINUX_APP_ID.desktop" ]; then
         rm -f "$USER_HOME/.config/autostart/$LINUX_APP_ID.desktop"
+    fi
+    if [ "$FULL" = "1" ] && [ -n "$USER_HOME" ]; then
+        rm -rf "$USER_HOME/.config/$APP_NAME"
+        rm -rf "$USER_HOME/.cache/$APP_NAME"
     fi
 fi
 

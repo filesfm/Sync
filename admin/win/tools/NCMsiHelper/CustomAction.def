@@ -1,3 +1,4 @@
 EXPORTS
 ExecNsisUninstaller
 RemoveNavigationPaneEntries
+RemoveAppDataAndSettings

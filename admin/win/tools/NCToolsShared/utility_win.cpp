@@ -21,6 +21,7 @@
 #include <cassert>
 #include <algorithm>
 #include <Shlobj.h>
+#include <shellapi.h>
 #include <psapi.h>
 
 #define ASSERT assert
@@ -407,6 +408,35 @@ void Utility::removeNavigationPaneEntries(const std::wstring &appName)
         Utility::registryDeleteKeyTree(HKEY_CURRENT_USER, namespacePath);
         Utility::registryDeleteKeyValue(HKEY_CURRENT_USER, LR"(Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel)", clsidStr);
     }
+}
+
+void Utility::removeAppDataAndSettings(const std::wstring &appName)
+{
+    if (appName.empty()) {
+        return;
+    }
+
+    // Delete the app's own config/cache folder (config.ini, sync journal .db files, logs),
+    // matching ConfigFile::configPath()'s resolution for Windows (FOLDERID_RoamingAppData).
+    std::wstring configPath = Utility::getConfigPath(appName);
+    if (!configPath.empty()) {
+        // SHFileOperationW's pFrom must be double-NUL-terminated and must not end in a
+        // path separator for FO_DELETE to remove the directory itself.
+        if (configPath.back() == PathSeparator[0]) {
+            configPath.pop_back();
+        }
+        configPath.push_back(L'\0');
+        configPath.push_back(L'\0');
+
+        SHFILEOPSTRUCTW fileOp = {};
+        fileOp.wFunc = FO_DELETE;
+        fileOp.pFrom = configPath.data();
+        fileOp.fFlags = FOF_NO_UI;
+        SHFileOperationW(&fileOp);
+    }
+
+    // Delete the autostart ("Run") entry written by Utility::setLaunchOnStartup in the app itself.
+    Utility::registryDeleteKeyValue(HKEY_CURRENT_USER, LR"(Software\Microsoft\Windows\CurrentVersion\Run)", appName);
 }
 
 // Ported from gui, modified to optionally rename matching files

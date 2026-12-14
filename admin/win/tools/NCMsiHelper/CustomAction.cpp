@@ -94,6 +94,11 @@ UINT __stdcall RemoveNavigationPaneEntries(MSIHANDLE hInstall)
     return CustomActionArgcArgv(hInstall, DoRemoveNavigationPaneEntries, "RemoveNavigationPaneEntries");
 }
 
+UINT __stdcall RemoveAppDataAndSettings(MSIHANDLE hInstall)
+{
+    return CustomActionArgcArgv(hInstall, DoRemoveAppDataAndSettings, "RemoveAppDataAndSettings");
+}
+
 /**
  * DllMain - Initialize and cleanup WiX custom action utils.
  */

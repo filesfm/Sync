@@ -146,6 +146,9 @@ private:
     bool _helpOnly = false;
     bool _versionOnly = false;
     bool _uninstallOnly = false;
+#if defined(Q_OS_MACOS)
+    bool _uninstallFull = false;
+#endif
 #if defined(Q_OS_LINUX)
     bool _maintenanceOnly = false;
 #endif

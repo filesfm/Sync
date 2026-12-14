@@ -68,6 +68,8 @@
 #include <QThreadPool>
 #include <QHttp2Configuration>
 #include <QProcess>
+#include <QStandardPaths>
+#include <QDir>
 
 class QSocket;
 
@@ -105,6 +107,7 @@ namespace {
         "  --reverse            : use a reverse layout direction.\n"
 #ifdef Q_OS_MACOS
         "  --uninstall          : remove the sync folders from the Finder sidebar and the login item, then exit (used by the installer's Remove action).\n"
+        "  --uninstall-full     : like --uninstall, and also delete settings, logs and the cache (used by the installer's Full Remove action).\n"
 #elif defined(Q_OS_LINUX)
         "  --uninstall          : disable autostart, then exit (used by the installer's Remove action).\n"
         "  --maintenance        : show the Repair or Remove dialog (used by the installer's maintenance menu entry).\n"
@@ -281,6 +284,11 @@ Application::Application(int &argc, char **argv)
     // The installer's Remove action runs us headless: don't create, migrate or otherwise touch the config.
     if (arguments().contains(QStringLiteral("--uninstall"))) {
         _uninstallOnly = true;
+        return;
+    }
+    if (arguments().contains(QStringLiteral("--uninstall-full"))) {
+        _uninstallOnly = true;
+        _uninstallFull = true;
         return;
     }
 #elif defined(Q_OS_LINUX)
@@ -1149,6 +1157,18 @@ void Application::runUninstallCleanup()
     }
 
     Utility::setLaunchOnStartup(_theme->appName(), _theme->appNameGUI(), false);
+
+    if (_uninstallFull) {
+        // Full Remove: also delete the app's own config (settings, sync journals, logs)
+        // and disk cache. Synced files and Keychain-stored credentials are left alone.
+        for (const auto location : { QStandardPaths::AppConfigLocation, QStandardPaths::CacheLocation }) {
+            const auto path = QStandardPaths::writableLocation(location);
+            if (!path.isEmpty()) {
+                qCInfo(lcApplication) << "Removing" << path;
+                QDir(path).removeRecursively();
+            }
+        }
+    }
 #elif defined(Q_OS_LINUX)
     Utility::setLaunchOnStartup(_theme->appName(), _theme->appNameGUI(), false);
 #endif
@@ -1169,30 +1189,38 @@ void Application::runMaintenanceDialog()
         tr("Repair or remove %1").arg(appName),
         tr("%1 is already installed. Select the operation you wish to perform.\n\n"
            "Repair reinstalls %1 to fix missing or damaged files. Your accounts, settings and synced files are kept.\n\n"
-           "Remove removes %1 from this computer. Your settings and synced files are kept.")
+           "Remove removes %1 from this computer. Your settings and synced files are kept.\n\n"
+           "Full Remove also removes %1 from this computer, and additionally deletes its settings, logs and cache. Your synced files are kept.")
             .arg(appName));
     auto *repairButton = box.addButton(tr("Repair"), QMessageBox::AcceptRole);
     auto *removeButton = box.addButton(tr("Remove"), QMessageBox::DestructiveRole);
+    auto *fullRemoveButton = box.addButton(tr("Full Remove"), QMessageBox::DestructiveRole);
     box.addButton(QMessageBox::Cancel);
     box.exec();
 
     QString script;
+    QStringList scriptArguments;
     if (box.clickedButton() == repairButton) {
         script = appDir + QStringLiteral("/../libexec/repair.sh");
     } else if (box.clickedButton() == removeButton) {
         script = appDir + QStringLiteral("/../libexec/remove.sh");
+    } else if (box.clickedButton() == fullRemoveButton) {
+        script = appDir + QStringLiteral("/../libexec/remove.sh");
+        scriptArguments << QStringLiteral("--full");
     } else {
         return;
     }
 
     QProcess process;
-    process.start(QStringLiteral("pkexec"), {script});
+    process.start(QStringLiteral("pkexec"), QStringList { script } + scriptArguments);
     process.waitForFinished(-1);
 
     if (process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0) {
         QMessageBox::information(nullptr, appName,
             box.clickedButton() == repairButton
                 ? tr("%1 was repaired.").arg(appName)
+                : box.clickedButton() == fullRemoveButton
+                ? tr("%1 was removed from this computer, along with its settings, logs and cache.\n\nYour synced files were kept.").arg(appName)
                 : tr("%1 was removed from this computer.\n\nYour settings and synced files were kept.").arg(appName));
     } else {
         QMessageBox::warning(nullptr, appName,

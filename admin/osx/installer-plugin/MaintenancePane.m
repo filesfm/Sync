@@ -5,8 +5,9 @@
 
 // "Repair or remove" step of the macOS installer, the counterpart of the Windows MSI
 // maintenance screen. The step only loads when the app is already installed.
-// Repair continues with the normal installation; Remove runs uninstall.sh as root
-// after a single administrator prompt.
+// Repair continues with the normal installation; Remove and Full Remove both run
+// uninstall.sh as root after a single administrator prompt. Full Remove additionally
+// deletes the app's settings, logs and cache (synced files are kept either way).
 
 #import <Cocoa/Cocoa.h>
 #import <InstallerPlugins/InstallerPlugins.h>
@@ -27,10 +28,13 @@ static NSString *infoValue(NSBundle *bundle, NSString *key)
     NSTextField *_repairText;
     NSButton *_removeButton;
     NSTextField *_removeText;
+    NSButton *_fullRemoveButton;
+    NSTextField *_fullRemoveText;
     NSProgressIndicator *_spinner;
     NSTextField *_status;
     NSButton *_closeButton;
     BOOL _removing;
+    BOOL _fullRemove;
 }
 
 static NSTextField *wrappingLabel(NSString *text, NSRect frame)
@@ -54,34 +58,41 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
     NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 418, 330)];
 
     _subtitle = wrappingLabel([NSString stringWithFormat:@"%@ is already installed on this Mac. Select the operation you wish to perform.", _appName],
-                              NSMakeRect(20, 270, 378, 40));
+                              NSMakeRect(20, 292, 378, 32));
     [view addSubview:_subtitle];
 
     _repairButton = [NSButton buttonWithTitle:@"Repair" target:self action:@selector(repair:)];
-    _repairButton.frame = NSMakeRect(16, 222, 130, 32);
+    _repairButton.frame = NSMakeRect(16, 256, 130, 24);
     [view addSubview:_repairButton];
     _repairText = wrappingLabel([NSString stringWithFormat:@"Reinstalls %@ to fix missing or damaged files. Your accounts, settings and synced files are kept.", _appName],
-                                NSMakeRect(40, 178, 358, 40));
+                                NSMakeRect(40, 222, 358, 28));
     [view addSubview:_repairText];
 
     _removeButton = [NSButton buttonWithTitle:@"Remove" target:self action:@selector(remove:)];
-    _removeButton.frame = NSMakeRect(16, 128, 130, 32);
+    _removeButton.frame = NSMakeRect(16, 184, 130, 24);
     [view addSubview:_removeButton];
     _removeText = wrappingLabel([NSString stringWithFormat:@"Removes %@ from this Mac. Your settings and synced files are kept.", _appName],
-                                NSMakeRect(40, 84, 358, 40));
+                                NSMakeRect(40, 150, 358, 28));
     [view addSubview:_removeText];
 
-    _spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 40, 16, 16)];
+    _fullRemoveButton = [NSButton buttonWithTitle:@"Full Remove" target:self action:@selector(fullRemove:)];
+    _fullRemoveButton.frame = NSMakeRect(16, 112, 130, 24);
+    [view addSubview:_fullRemoveButton];
+    _fullRemoveText = wrappingLabel([NSString stringWithFormat:@"Removes %@ from this Mac, and also deletes its settings, logs and cache. Your synced files are kept.", _appName],
+                                NSMakeRect(40, 78, 358, 28));
+    [view addSubview:_fullRemoveText];
+
+    _spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 34, 16, 16)];
     _spinner.style = NSProgressIndicatorStyleSpinning;
     _spinner.controlSize = NSControlSizeSmall;
     _spinner.displayedWhenStopped = NO;
     [view addSubview:_spinner];
 
-    _status = wrappingLabel(@"", NSMakeRect(44, 20, 354, 56));
+    _status = wrappingLabel(@"", NSMakeRect(44, 4, 354, 44));
     [view addSubview:_status];
 
     _closeButton = [NSButton buttonWithTitle:@"Close Installer" target:self action:@selector(closeInstaller:)];
-    _closeButton.frame = NSMakeRect(16, 200, 160, 32);
+    _closeButton.frame = NSMakeRect(16, 256, 200, 24);
     _closeButton.hidden = YES;
     [view addSubview:_closeButton];
 
@@ -118,6 +129,26 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
 
     [alert beginSheetModalForWindow:self.contentView.window completionHandler:^(NSModalResponse response) {
         if (response == NSAlertFirstButtonReturn) {
+            _fullRemove = NO;
+            [self runUninstall];
+        }
+    }];
+}
+
+- (void)fullRemove:(id)sender
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = [NSString stringWithFormat:@"Full Remove %@?", _appName];
+    alert.informativeText = @"The app, its Finder sidebar entries, its login item and its Finder extension will be removed, "
+                            @"and its settings, logs and cache will be deleted. Your synced files and logins are kept. "
+                            @"You will be asked for an administrator password.";
+    [alert addButtonWithTitle:@"Full Remove"];
+    [alert addButtonWithTitle:@"Cancel"];
+    alert.buttons.firstObject.hasDestructiveAction = YES;
+
+    [alert beginSheetModalForWindow:self.contentView.window completionHandler:^(NSModalResponse response) {
+        if (response == NSAlertFirstButtonReturn) {
+            _fullRemove = YES;
             [self runUninstall];
         }
     }];
@@ -128,6 +159,7 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
     _removing = busy;
     _repairButton.enabled = !busy;
     _removeButton.enabled = !busy;
+    _fullRemoveButton.enabled = !busy;
     self.previousEnabled = !busy;
     if (busy) {
         [_spinner startAnimation:nil];
@@ -146,18 +178,19 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
                                                [NSString stringWithFormat:@"Library/Logs/%@ uninstall.log", _appName]];
     NSString *uid = [NSString stringWithFormat:@"%u", getuid()];
     NSString *user = NSUserName();
+    NSString *full = _fullRemove ? @"full" : @"";
 
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         // One administrator prompt; the script itself runs the per-user steps as this user.
         NSString *const doShellScript = @"do shell script \"/bin/bash \" & quoted form of item 1 of argv & \" \" & quoted form of item 2 of argv & \" \" "
-                                        @"& quoted form of item 3 of argv & \" >> \" & quoted form of item 4 of argv & \" 2>&1\" with administrator privileges";
+                                        @"& quoted form of item 3 of argv & \" \" & quoted form of item 5 of argv & \" >> \" & quoted form of item 4 of argv & \" 2>&1\" with administrator privileges";
         NSTask *task = [[NSTask alloc] init];
         task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/osascript"];
         task.arguments = @[
             @"-e", @"on run argv",
             @"-e", doShellScript,
             @"-e", @"end run",
-            script ?: @"", uid, user, logPath,
+            script ?: @"", uid, user, logPath, full,
         ];
         NSPipe *errors = [NSPipe pipe];
         task.standardError = errors;
@@ -191,8 +224,12 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
         _repairText.hidden = YES;
         _removeButton.hidden = YES;
         _removeText.hidden = YES;
+        _fullRemoveButton.hidden = YES;
+        _fullRemoveText.hidden = YES;
         _status.frame = NSMakeRect(20, 240, 378, 70);
-        _status.stringValue = [NSString stringWithFormat:@"%@ was removed from this Mac.\n\nYour settings and synced files were kept.", _appName];
+        _status.stringValue = _fullRemove
+            ? [NSString stringWithFormat:@"%@ was removed from this Mac, along with its settings, logs and cache.\n\nYour synced files were kept.", _appName]
+            : [NSString stringWithFormat:@"%@ was removed from this Mac.\n\nYour settings and synced files were kept.", _appName];
         _closeButton.hidden = NO;
         self.previousEnabled = NO;
         self.nextEnabled = NO;

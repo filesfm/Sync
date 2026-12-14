@@ -30,6 +30,7 @@ install(FILES
         EnsureACL.js
         Platform.wxi
         Nextcloud.wxs
+        MaintenanceTypeDlg.wxs
         ${CMAKE_CURRENT_BINARY_DIR}/RegistryCleanup.vbs
         RegistryCleanupCustomAction.wxs
         ScheduledTaskCustomAction.wxs
