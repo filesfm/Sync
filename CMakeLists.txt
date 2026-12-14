@@ -74,11 +74,17 @@ if (NOT DEFINED PACKAGE)
     set(PACKAGE "${LINUX_PACKAGE_SHORTNAME}-client")
 endif()
 
-find_package(ECM 6.0.0 REQUIRED NO_MODULE)
-set( CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake/modules ${ECM_MODULE_PATH} ${CMAKE_MODULE_PATH} )
+if(ANDROID)
+    # ECM isn't available in the Android NDK sysroot, and the Android build
+    # doesn't need ecm_mark_nongui_executable() or gcov coverage support.
+    set( CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake/modules ${CMAKE_MODULE_PATH} )
+else()
+    find_package(ECM 6.0.0 REQUIRED NO_MODULE)
+    set( CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake/modules ${ECM_MODULE_PATH} ${CMAKE_MODULE_PATH} )
 
-include(ECMCoverageOption)
-include(ECMMarkNonGuiExecutable)
+    include(ECMCoverageOption)
+    include(ECMMarkNonGuiExecutable)
+endif()
 
 include(Warnings)
 
@@ -221,20 +227,37 @@ if(BUILD_CLIENT)
         find_package(Sparkle)
     endif()
 
-    if(UNIX AND NOT APPLE)
+    if(UNIX AND NOT APPLE AND NOT ANDROID)
         find_package(Inotify REQUIRED)
     endif()
+
+    if(ANDROID)
+        set(ANDROID_OPENSSL_ROOT "${CMAKE_SOURCE_DIR}/android/openssl/${CMAKE_ANDROID_ARCH_ABI}")
+        set(OPENSSL_ROOT_DIR "${ANDROID_OPENSSL_ROOT}")
+        set(OPENSSL_INCLUDE_DIR "${ANDROID_OPENSSL_ROOT}/include")
+        set(OPENSSL_CRYPTO_LIBRARY "${ANDROID_OPENSSL_ROOT}/libcrypto_3.so")
+        set(OPENSSL_SSL_LIBRARY "${ANDROID_OPENSSL_ROOT}/libssl_3.so")
+        list(APPEND ANDROID_EXTRA_LIBS
+            "${ANDROID_OPENSSL_ROOT}/libcrypto_3.so"
+            "${ANDROID_OPENSSL_ROOT}/libssl_3.so")
+    endif()
+
     find_package(OpenSSL 1.1 REQUIRED )
-    find_package(PkgConfig REQUIRED)
-    pkg_check_modules(OPENSC-LIBP11 libp11 REQUIRED IMPORTED_TARGET)
+
+    if(NOT ANDROID)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(OPENSC-LIBP11 libp11 REQUIRED IMPORTED_TARGET)
+    endif()
 
     set(ENCRYPTION_HARDWARE_TOKEN_DRIVER_PATH "" CACHE PATH "Path to the driver for end-to-end encryption token")
     option(CLIENTSIDEENCRYPTION_ENFORCE_USB_TOKEN "Enforce use of an hardware token for end-to-end encryption" false)
 
     find_package(ZLIB REQUIRED)
-    find_package(SQLite3 3.9.0 REQUIRED)
+    if(NOT ANDROID)
+        find_package(SQLite3 3.9.0 REQUIRED)
+    endif()
 
-    if(NOT WIN32 AND NOT APPLE)
+    if(NOT WIN32 AND NOT APPLE AND NOT ANDROID)
         find_package(PkgConfig REQUIRED)
         pkg_check_modules(CLOUDPROVIDERS cloudproviders IMPORTED_TARGET)
 

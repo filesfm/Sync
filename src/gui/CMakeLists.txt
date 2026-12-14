@@ -1,7 +1,9 @@
 project(gui)
-find_package(Qt${QT_MAJOR_VERSION} REQUIRED COMPONENTS Widgets Svg Qml Quick QuickControls2 QuickWidgets Xml Network)
-find_package(KF6Archive REQUIRED)
-find_package(KF6GuiAddons)
+find_package(Qt${QT_MAJOR_VERSION} REQUIRED COMPONENTS Widgets Svg Qml Quick QuickControls2 QuickWidgets Xml Network Sql)
+if(NOT ANDROID)
+    find_package(KF6Archive REQUIRED)
+    find_package(KF6GuiAddons)
+endif()
 
 if(CMAKE_BUILD_TYPE MATCHES Debug)
     add_definitions(-DQT_QML_DEBUG)
@@ -333,17 +335,22 @@ set(3rdparty_SRC
     ../3rdparty/QProgressIndicator/QProgressIndicator.cpp
     ../3rdparty/qtlockedfile/qtlockedfile.h
     ../3rdparty/qtlockedfile/qtlockedfile.cpp
-    ../3rdparty/qtsingleapplication/qtlocalpeer.h
-    ../3rdparty/qtsingleapplication/qtlocalpeer.cpp
-    ../3rdparty/qtsingleapplication/qtsingleapplication.h
-    ../3rdparty/qtsingleapplication/qtsingleapplication.cpp
-    ../3rdparty/qtsingleapplication/qtsinglecoreapplication.h
-    ../3rdparty/qtsingleapplication/qtsinglecoreapplication.cpp
     ../3rdparty/kmessagewidget/kmessagewidget.h
     ../3rdparty/kmessagewidget/kmessagewidget.cpp
     ../3rdparty/kirigami/wheelhandler.h
     ../3rdparty/kirigami/wheelhandler.cpp
    )
+
+if(NOT ANDROID)
+   list(APPEND 3rdparty_SRC
+        ../3rdparty/qtsingleapplication/qtlocalpeer.h
+        ../3rdparty/qtsingleapplication/qtlocalpeer.cpp
+        ../3rdparty/qtsingleapplication/qtsingleapplication.h
+        ../3rdparty/qtsingleapplication/qtsingleapplication.cpp
+        ../3rdparty/qtsingleapplication/qtsinglecoreapplication.h
+        ../3rdparty/qtsingleapplication/qtsinglecoreapplication.cpp
+   )
+endif()
 
 set_property(SOURCE ../3rdparty/kmessagewidget/kmessagewidget.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 set_property(SOURCE ../3rdparty/kirigami/wheelhandler.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
@@ -356,7 +363,7 @@ else()
    set_property(SOURCE ../3rdparty/qtlockedfile/qtlockedfile_win.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
    list(APPEND 3rdparty_SRC
         ../3rdparty/kdsingleapplication/kdsingleapplication.h
         ../3rdparty/kdsingleapplication/kdsingleapplication.cpp
@@ -546,6 +553,11 @@ endif()
 
 add_library(nextcloudCore STATIC ${final_src})
 
+set(GUI_PLATFORM_LINK_LIBRARIES "")
+if(NOT ANDROID)
+    list(APPEND GUI_PLATFORM_LINK_LIBRARIES KF6::Archive)
+endif()
+
 target_link_libraries(nextcloudCore
   PUBLIC
   Nextcloud::sync
@@ -557,7 +569,7 @@ target_link_libraries(nextcloudCore
   Qt::Quick
   Qt::QuickControls2
   Qt::QuickWidgets
-  KF6::Archive
+  ${GUI_PLATFORM_LINK_LIBRARIES}
   )
 
 if(KF6GuiAddons_FOUND)
@@ -615,7 +627,15 @@ if(NOT BUILD_OWNCLOUD_OSX_BUNDLE)
     endif()
 
     # we may not add MACOSX_BUNDLE here, if not building one
-    add_executable(nextcloud WIN32 main.cpp ${client_version} ${client_manifest} ${APP_ICON})
+    if(ANDROID)
+        qt_add_executable(nextcloud main.cpp ${client_version} ${client_manifest} ${APP_ICON})
+        set_target_properties(nextcloud PROPERTIES
+          QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_SOURCE_DIR}/android"
+          QT_ANDROID_EXTRA_LIBS "${ANDROID_EXTRA_LIBS}"
+        )
+    else()
+        add_executable(nextcloud WIN32 main.cpp ${client_version} ${client_manifest} ${APP_ICON})
+    endif()
     set_target_properties(nextcloud PROPERTIES
       OUTPUT_NAME "${APPLICATION_EXECUTABLE}"
     )
@@ -698,7 +718,7 @@ if(TARGET PkgConfig::CLOUDPROVIDERS)
 endif()
 
 ## handle DBUS for Fdo notifications
-if( UNIX AND NOT APPLE )
+if( UNIX AND NOT APPLE AND NOT ANDROID )
     find_package(Qt${QT_VERSION_MAJOR} ${REQUIRED_QT_VERSION} COMPONENTS DBus)
     target_link_libraries(nextcloudCore PUBLIC Qt::DBus)
     target_compile_definitions(nextcloudCore PUBLIC "USE_FDO_NOTIFICATIONS")

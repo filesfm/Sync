@@ -2,7 +2,10 @@
 # SPDX-FileCopyrightText: 2014 ownCloud GmbH
 # SPDX-License-Identifier: GPL-2.0-or-later
 project(libsync)
-find_package(KF6Archive REQUIRED)
+if(NOT ANDROID)
+    find_package(KF6Archive REQUIRED)
+endif()
+find_package(Qt${QT_MAJOR_VERSION} REQUIRED COMPONENTS Core5Compat)
 include(DefinePlatformDefaults)
 
 set(CMAKE_AUTOMOC TRUE)
@@ -263,12 +266,17 @@ find_package(Qt${QT_MAJOR_VERSION} REQUIRED COMPONENTS WebSockets Xml Sql Gui Sv
 add_library(nextcloudsync SHARED ${libsync_SRCS} $<TARGET_OBJECTS:filesfm>)
 add_library(Nextcloud::sync ALIAS nextcloudsync)
 
+set(LIBSYNC_PLATFORM_LINK_LIBRARIES "")
+if(NOT ANDROID)
+    list(APPEND LIBSYNC_PLATFORM_LINK_LIBRARIES PkgConfig::OPENSC-LIBP11 KF6::Archive)
+endif()
+
 target_link_libraries(nextcloudsync
   PUBLIC
   Nextcloud::csync
   OpenSSL::Crypto
   OpenSSL::SSL
-  PkgConfig::OPENSC-LIBP11
+  ${LIBSYNC_PLATFORM_LINK_LIBRARIES}
   ${OS_SPECIFIC_LINK_LIBRARIES}
   Qt::Core
   Qt::Network
@@ -278,7 +286,6 @@ target_link_libraries(nextcloudsync
   Qt::Gui
   Qt::Svg
   Qt::Widgets
-  KF6::Archive
   Qt::Core5Compat
 )
 
@@ -312,7 +319,7 @@ if(Inotify_FOUND)
     target_link_libraries(nextcloudsync PUBLIC ${Inotify_LIBRARIES})
 endif()
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(Qt${QT_MAJOR_VERSION} ${REQUIRED_QT_VERSION} COMPONENTS DBus)
     target_link_libraries(nextcloudsync PUBLIC Qt::DBus)
     target_compile_definitions(nextcloudsync PUBLIC "USE_FDO_NOTIFICATIONS")

@@ -9,6 +9,10 @@ inputs:
     description: Qt arch identifier, e.g. linux_gcc_64 (omit to let install-qt-action pick the host default)
     required: false
     default: ''
+  target:
+    description: Qt target, e.g. desktop or android
+    required: false
+    default: 'desktop'
 
 runs:
   using: composite
@@ -17,6 +21,7 @@ runs:
       uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
       with:
         version: ${{ inputs.version }}
+        target: ${{ inputs.target }}
         arch: ${{ inputs.arch }}
         modules: 'qt5compat qtwebsockets qtshadertools'
         cache: true

@@ -440,6 +440,10 @@ QString Systray::windowTitle() const
 
 bool Systray::useNormalWindow() const
 {
+#ifdef Q_OS_ANDROID
+    return true;
+#endif
+
     if (!isSystemTrayAvailable()) {
         return true;
     }

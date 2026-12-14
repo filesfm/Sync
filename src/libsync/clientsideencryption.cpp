@@ -18,7 +18,11 @@
 
 #include <qt6keychain/keychain.h>
 
+#ifdef Q_OS_ANDROID
+#include <zlib.h>
+#else
 #include <KCompressionDevice>
+#endif
 
 #include <QDebug>
 #include <QLoggingCategory>
@@ -1091,6 +1095,13 @@ void ClientSideEncryption::addExtraRootCertificates()
     }
 }
 
+#ifdef Q_OS_ANDROID
+void ClientSideEncryption::initializeHardwareTokenEncryption(QWidget *settingsDialog)
+{
+    Q_UNUSED(settingsDialog)
+    failedToInitialize();
+}
+#else
 void ClientSideEncryption::initializeHardwareTokenEncryption(QWidget *settingsDialog)
 {
     auto ctx = Pkcs11Context{Pkcs11Context::State::CreateContext};
@@ -1293,6 +1304,7 @@ void ClientSideEncryption::initializeHardwareTokenEncryption(QWidget *settingsDi
 
     failedToInitialize();
 }
+#endif
 
 void ClientSideEncryption::fetchCertificateFromKeyChain()
 {
@@ -2744,8 +2756,79 @@ bool EncryptionHelper::dataDecryption(const QByteArray &key, const QByteArray &i
     return true;
 }
 
+#ifdef Q_OS_ANDROID
+namespace {
+QByteArray zlibGzipCompress(const QByteArray &inputData)
+{
+    z_stream stream;
+    memset(&stream, 0, sizeof(stream));
+    if (deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) != Z_OK) {
+        return {};
+    }
+
+    QByteArray outputData;
+    outputData.resize(static_cast<int>(deflateBound(&stream, static_cast<unsigned long>(inputData.size()))));
+
+    stream.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(inputData.constData()));
+    stream.avail_in = static_cast<unsigned int>(inputData.size());
+    stream.next_out = reinterpret_cast<Bytef *>(outputData.data());
+    stream.avail_out = static_cast<unsigned int>(outputData.size());
+
+    const auto result = deflate(&stream, Z_FINISH);
+    deflateEnd(&stream);
+    if (result != Z_STREAM_END) {
+        return {};
+    }
+
+    outputData.resize(static_cast<int>(stream.total_out));
+    return outputData;
+}
+
+QByteArray zlibGzipDecompress(const QByteArray &inputData)
+{
+    z_stream stream;
+    memset(&stream, 0, sizeof(stream));
+    if (inflateInit2(&stream, 15 + 16) != Z_OK) {
+        return {};
+    }
+
+    QByteArray outputData;
+    QByteArray chunk;
+    chunk.resize(64 * 1024);
+
+    stream.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(inputData.constData()));
+    stream.avail_in = static_cast<unsigned int>(inputData.size());
+
+    int result = Z_OK;
+    do {
+        stream.next_out = reinterpret_cast<Bytef *>(chunk.data());
+        stream.avail_out = static_cast<unsigned int>(chunk.size());
+        result = inflate(&stream, Z_NO_FLUSH);
+        if (result != Z_OK && result != Z_STREAM_END) {
+            inflateEnd(&stream);
+            return {};
+        }
+        outputData.append(chunk.constData(), static_cast<int>(chunk.size()) - static_cast<int>(stream.avail_out));
+    } while (result != Z_STREAM_END && stream.avail_in > 0);
+
+    inflateEnd(&stream);
+    return outputData;
+}
+}
+#endif
+
 QByteArray EncryptionHelper::gzipThenEncryptData(const QByteArray &key, const QByteArray &inputData, const QByteArray &iv, QByteArray &returnTag)
 {
+#ifdef Q_OS_ANDROID
+    const auto gZippedAndNotEncrypted = zlibGzipCompress(inputData);
+    if (gZippedAndNotEncrypted.isEmpty() && !inputData.isEmpty()) {
+        return {};
+    }
+    QByteArray outputData;
+    returnTag.clear();
+    EncryptionHelper::dataEncryption(key, iv, gZippedAndNotEncrypted, outputData, returnTag);
+    return outputData;
+#else
     QBuffer gZipBuffer;
     auto gZipCompressionDevice = KCompressionDevice(&gZipBuffer, false, KCompressionDevice::GZip);
     if (!gZipCompressionDevice.open(QIODevice::WriteOnly)) {
@@ -2767,6 +2850,7 @@ QByteArray EncryptionHelper::gzipThenEncryptData(const QByteArray &key, const QB
     EncryptionHelper::dataEncryption(key, iv, gZippedAndNotEncrypted, outputData, returnTag);
     gZipBuffer.close();
     return outputData;
+#endif
 }
 
 QByteArray EncryptionHelper::decryptThenUnGzipData(const QByteArray &key, const QByteArray &inputData, const QByteArray &iv)
@@ -2777,6 +2861,9 @@ QByteArray EncryptionHelper::decryptThenUnGzipData(const QByteArray &key, const 
         return {};
     }
 
+#ifdef Q_OS_ANDROID
+    return zlibGzipDecompress(decryptedAndUnGzipped);
+#else
     QBuffer gZipBuffer;
     if (!gZipBuffer.open(QIODevice::WriteOnly)) {
         return {};
@@ -2796,6 +2883,7 @@ QByteArray EncryptionHelper::decryptThenUnGzipData(const QByteArray &key, const 
     gZipUnCompressionDevice.close();
 
     return decryptedAndUnGzipped;
+#endif
 }
 
 EncryptionHelper::StreamingDecryptor::StreamingDecryptor(const QByteArray &key, const QByteArray &iv, quint64 totalSize) : _totalSize(totalSize)
@@ -3135,14 +3223,22 @@ PKey CertificateInformation::getEvpPublicKey() const
 
 PKCS11_KEY *CertificateInformation::getPkcs11PrivateKey() const
 {
+#ifndef Q_OS_ANDROID
     return canDecrypt() && _hardwareCertificate ? PKCS11_find_key(_hardwareCertificate) : nullptr;
+#else
+    return nullptr;
+#endif
 }
 
 PKey CertificateInformation::getEvpPrivateKey() const
 {
+#ifndef Q_OS_ANDROID
     if (_hardwareCertificate) {
         return PKey::readHardwarePrivateKey(PKCS11_find_key(_hardwareCertificate));
     } else {
+#else
+    {
+#endif
         const auto privateKeyPem = _privateKeyData;
         Q_ASSERT(!privateKeyPem.isEmpty());
         if (privateKeyPem.isEmpty()) {

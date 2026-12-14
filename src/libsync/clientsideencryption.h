@@ -25,7 +25,12 @@
 #include <QMap>
 #include <QHash>
 
+#ifdef Q_OS_ANDROID
+typedef struct PKCS11_cert_st PKCS11_CERT;
+typedef struct PKCS11_slot_st PKCS11_SLOT;
+#else
 #include <libp11.h>
+#endif
 
 #include <openssl/evp.h>
 

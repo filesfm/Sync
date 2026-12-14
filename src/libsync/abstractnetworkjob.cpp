@@ -291,9 +291,13 @@ void AbstractNetworkJob::slotFinished()
                         << " origin=" << requestedUrl.host() << ":" << requestedUrl.port()
                         << " target=" << redirectUrl.host() << ":" << redirectUrl.port();
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
                     auto headers = request.headers();
                     headers.removeAll(QHttpHeaders::WellKnownHeader::Authorization);
                     request.setHeaders(headers);
+#else
+                    request.setRawHeader("Authorization", QByteArray());
+#endif
                     request.setAttribute(AbstractCredentials::DontAddCredentialsAttribute, true);
                 }
 

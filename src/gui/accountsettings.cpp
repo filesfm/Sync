@@ -697,12 +697,6 @@ void AccountSettings::slotCustomContextMenuRequested(const QPoint &pos)
     connect(ac, &QAction::triggered, this, &AccountSettings::slotOpenMakeFolderDialog);
     ac->setEnabled(QFile::exists(folder->path()));
 
-    if (!_ui->_folderList->isExpanded(index) && folder->supportsSelectiveSync()) {
-        ac = menu->addAction(tr("Choose what to sync"));
-        ac->setEnabled(folderConnected);
-        connect(ac, &QAction::triggered, this, &AccountSettings::doExpand);
-    }
-
     if (!folderPaused) {
         ac = menu->addAction(tr("Force sync now"));
         if (folder && folder->isSyncRunning()) {

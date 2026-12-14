@@ -17,7 +17,9 @@
 #include <wincrypt.h>
 #endif
 
+#ifndef Q_OS_ANDROID
 #include <libp11.h>
+#endif
 
 #include <openssl/pem.h>
 
@@ -86,6 +88,12 @@ void ClientSideEncryptionTokenSelector::setSha256Fingerprint(const QByteArray &s
     Q_EMIT sha256FingerprintChanged();
 }
 
+#ifdef Q_OS_ANDROID
+void ClientSideEncryptionTokenSelector::discoverCertificates(const AccountPtr &account)
+{
+    Q_EMIT failedToInitialize(account);
+}
+#else
 void ClientSideEncryptionTokenSelector::discoverCertificates(const AccountPtr &account)
 {
     auto ctx = Pkcs11Context{Pkcs11Context::State::CreateContext};
@@ -218,6 +226,7 @@ void ClientSideEncryptionTokenSelector::discoverCertificates(const AccountPtr &a
 
     processDiscoveredCertificates();
 }
+#endif
 
 void ClientSideEncryptionTokenSelector::processDiscoveredCertificates()
 {

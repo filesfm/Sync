@@ -251,6 +251,120 @@ jobs:
           path: build/${{ matrix.build_type }}/bin
           if-no-files-found: error
 
+  android:
+    name: android / ${{ matrix.build_type }}
+    needs: lint
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    env:
+      ANDROID_NDK_VERSION: '26.3.11579264'
+      QT_VERSION: '6.9.1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Ninja
+        uses: seanmiddleditch/gha-setup-ninja@3b1f8f94a2f8254bd26914c4ab9474d4f0015f67 # v6
+
+      # librsvg2-bin provides rsvg-convert, which the vendored
+      # ecm_add_app_icon (CMakeLists.txt) shells out to for app icon
+      # generation. The real extra-cmake-modules package isn't needed on
+      # Android: CMakeLists.txt skips find_package(ECM ...) there, since
+      # it can't be found in the NDK sysroot during the cross build.
+      - name: Install rsvg-convert
+        run: sudo apt-get install -y --no-install-recommends librsvg2-bin
+
+      # The runner's preinstalled Android SDK doesn't put sdkmanager on
+      # PATH; this action installs cmdline-tools and does.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+
+      - name: Install Android NDK and platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;${ANDROID_NDK_VERSION}"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
+
+      # The Android target needs a matching host (Linux desktop) Qt
+      # alongside it: androiddeployqt and the moc/rcc/qmlcachegen tools
+      # used during the cross build run on the host, not on Android.
+      - name: Install host Qt
+        uses: ./.github/actions/install-qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: linux_gcc_64
+
+      - name: Capture host Qt path
+        run: echo "QT_HOST_DIR=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+
+      - name: Install Android Qt (arm64-v8a)
+        uses: ./.github/actions/install-qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          target: android
+          arch: android_arm64_v8a
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24
+        with:
+          key: android-arm64-v8a-${{ matrix.build_type }}
+          variant: ccache
+          max-size: 300M
+
+      - name: Configure
+        run: >
+          cmake -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DCMAKE_TOOLCHAIN_FILE="$QT_ROOT_DIR/lib/cmake/Qt6/qt.toolchain.cmake"
+          -DQT_HOST_PATH="$QT_HOST_DIR"
+          -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT"
+          -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT"
+          -DANDROID_ABI=arm64-v8a
+          -DANDROID_PLATFORM=android-23
+          -DANDROID_STL=c++_shared
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      # Retried: the apk target's gradle invocation resolves the Android
+      # Gradle Plugin's dependencies from Maven Central, which occasionally
+      # answers with a transient 429 (rate limit) under concurrent CI load.
+      - name: Build APK
+        run: |
+          # Gradle dependency resolution against Maven Central gets
+          # transient 429s, worse when ci.yml's Debug/Release matrix and
+          # release.yml's Android job all hit it around the same time --
+          # a longer, backing-off retry rides that out.
+          delay=30
+          for attempt in 1 2 3 4 5; do
+            if cmake --build build-android --target apk --parallel "$(nproc)"; then
+              exit 0
+            fi
+            echo "Build APK attempt $attempt failed, retrying in ${delay}s..." >&2
+            sleep "$delay"
+            delay=$((delay * 2))
+          done
+          exit 1
+
+      # A Debug config produces a debug-signed, installable APK under
+      # outputs/apk/debug/. A Release config makes Qt's apk target pass
+      # --release to androiddeployqt, so gradle produces an unsigned APK
+      # under outputs/apk/release/ instead -- fine for CI, which only
+      # needs to confirm the Release config packages successfully.
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sync-android-arm64-v8a-${{ matrix.build_type }}
+          path: build-android/src/gui/android-build/build/outputs/apk/${{ matrix.build_type == 'Release' && 'release' || 'debug' }}/*.apk
+          if-no-files-found: error
+
   sanitize:
     name: Sanitizers
     needs: lint

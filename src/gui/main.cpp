@@ -100,6 +100,10 @@ int main(int argc, char **argv)
 
     QQuickStyle::setStyle(qmlStyle);
 
+#ifdef Q_OS_ANDROID
+    QCoreApplication::setAttribute(Qt::AA_SynthesizeMouseForUnhandledTouchEvents, true);
+#endif
+
     OCC::Application app(argc, argv);
 
     if (!widgetsStyle.isEmpty()) {

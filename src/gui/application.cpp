@@ -71,11 +71,113 @@
 #include <QStandardPaths>
 #include <QDir>
 
+#ifdef Q_OS_ANDROID
+#include <QDialog>
+#include <QKeyEvent>
+#include <QLayout>
+#include <QScreen>
+#include <QWizard>
+#endif
+
 class QSocket;
 
 namespace OCC {
 
 Q_LOGGING_CATEGORY(lcApplication, "nextcloud.gui.application", QtInfoMsg)
+
+#ifdef Q_OS_ANDROID
+namespace {
+    // A few desktop pages (e.g. OwncloudAdvancedSetupPage's locationsGridLayout)
+    // mark a child layout QLayout::SetFixedSize, which pins their widget's
+    // min/max size to its desktop sizeHint: Qt reasserts that fixed size on
+    // every layout pass, so simply resizing an ancestor dialog smaller gets
+    // silently undone and the content is clipped at the screen edge instead
+    // of shrinking to fit. Relaxing it to the default constraint lets the
+    // widget actually shrink (and its labels/buttons reflow or elide) to
+    // whatever size the dialog is given.
+    void relaxFixedSizeLayouts(QWidget *root)
+    {
+        auto widgets = root->findChildren<QWidget *>();
+        widgets.prepend(root);
+        for (auto *widget : widgets) {
+            if (auto *layout = widget->layout(); layout && layout->sizeConstraint() == QLayout::SetFixedSize) {
+                layout->setSizeConstraint(QLayout::SetDefaultConstraint);
+            }
+        }
+    }
+
+    // Desktop dialogs assume an OS-drawn title bar with a close button and a
+    // screen that's large enough for their sizeHint(). Android has neither:
+    // there's no window chrome, and a dialog sized for desktop can end up
+    // taller or wider than the phone screen with its OK/Cancel buttons
+    // pushed out of view and no way to dismiss it. This filter clamps any
+    // QDialog that doesn't already fit to the screen's available geometry
+    // when it is shown (menus, popups and other top-level widgets are left
+    // alone), and maps the Android back button/gesture (delivered as
+    // Qt::Key_Back) to rejecting the active modal dialog.
+    // A hard ceiling, not just a one-time resize(): some pages (e.g.
+    // FolderWizard::resizeEvent, or OwncloudWizard growing itself back to a
+    // new current page's sizeHint on every page change) reassert a
+    // desktop-sized minimum well after the dialog is first shown, which
+    // would otherwise grow it back past the screen. Called on every Show
+    // and Resize so the clamp always wins the very next layout pass.
+    void fitDialogToScreen(QDialog *dialog)
+    {
+        relaxFixedSizeLayouts(dialog);
+        auto *screen = dialog->screen();
+        if (!screen) {
+            return;
+        }
+        const QRect available = screen->availableGeometry();
+        dialog->setMaximumSize(available.size());
+        QSize size = dialog->size();
+        // Wizards are built with Expanding spacers meant to center each
+        // page's content when given more room than its sizeHint needs --
+        // that only happens if the wizard itself is stretched to fill the
+        // screen, which a plain QDialog shouldn't be (a small QMessageBox
+        // blown up to fullscreen would look wrong), so only wizards grow.
+        if (qobject_cast<QWizard *>(dialog)) {
+            size = available.size();
+        }
+        if (size.width() > available.width()) {
+            size.setWidth(available.width());
+        }
+        if (size.height() > available.height()) {
+            size.setHeight(available.height());
+        }
+        if (size != dialog->size()) {
+            dialog->resize(size);
+        }
+        if (!available.contains(QRect(dialog->pos(), dialog->size()))) {
+            dialog->move(available.topLeft());
+        }
+    }
+
+    class AndroidDialogFitter : public QObject
+    {
+    public:
+        using QObject::QObject;
+
+    protected:
+        bool eventFilter(QObject *watched, QEvent *event) override
+        {
+            if (event->type() == QEvent::Show || event->type() == QEvent::Resize) {
+                if (auto *dialog = qobject_cast<QDialog *>(watched)) {
+                    fitDialogToScreen(dialog);
+                }
+            } else if (event->type() == QEvent::KeyPress) {
+                if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Back) {
+                    if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+                        dialog->reject();
+                        return true;
+                    }
+                }
+            }
+            return QObject::eventFilter(watched, event);
+        }
+    };
+}
+#endif
 
 namespace {
 
@@ -280,6 +382,10 @@ Application::Application(int &argc, char **argv)
     setApplicationName(_theme->appName());
     setWindowIcon(_theme->applicationIcon());
 
+#ifdef Q_OS_ANDROID
+    installEventFilter(new AndroidDialogFitter(this));
+#endif
+
 #ifdef Q_OS_MACOS
     // The installer's Remove action runs us headless: don't create, migrate or otherwise touch the config.
     if (arguments().contains(QStringLiteral("--uninstall"))) {
@@ -414,6 +520,14 @@ Application::Application(int &argc, char **argv)
 
 #if WITH_LIBCLOUDPROVIDERS
     _gui->setupCloudProviders();
+#endif
+
+#ifdef Q_OS_ANDROID
+    // There is no system tray to click on Android, and the QML tray
+    // window never gets a surface there (Android's Qt backend only
+    // hands one out to the activity's first top-level window), so show
+    // the QWidget-based settings dialog instead, directly on startup.
+    _gui->slotOpenSettingsDialog();
 #endif
 
     if (_theme->doNotUseProxy()) {

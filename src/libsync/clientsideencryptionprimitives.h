@@ -8,7 +8,12 @@
 #include <QtCore/qglobal.h>
 
 #include <openssl/evp.h>
+#ifdef Q_OS_ANDROID
+typedef struct PKCS11_key_st PKCS11_KEY;
+typedef struct PKCS11_ctx_st PKCS11_CTX;
+#else
 #include <libp11.h>
+#endif
 
 namespace OCC
 {
