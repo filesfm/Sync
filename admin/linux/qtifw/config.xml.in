@@ -7,6 +7,7 @@
     <ProductUrl>https://files.fm</ProductUrl>
     <TargetDir>@QTIFW_TARGET_DIR@</TargetDir>
     <MaintenanceToolName>maintenancetool</MaintenanceToolName>
+    <ControlScript>controlscript.qs</ControlScript>
     <InstallerWindowIcon>@QTIFW_ICON_PATH@</InstallerWindowIcon>
     <RunProgram>@QTIFW_TARGET_DIR@/bin/@APPLICATION_EXECUTABLE@</RunProgram>
     <RunProgramDescription>@APPLICATION_NAME@</RunProgramDescription>

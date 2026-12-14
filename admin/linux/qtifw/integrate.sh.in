@@ -1,0 +1,49 @@
+#!/bin/sh
+set -e
+
+APP_EXEC="@APPLICATION_EXECUTABLE@"
+APP_SHORTNAME="@APPLICATION_SHORTNAME@"
+TARGETDIR="@QTIFW_TARGET_DIR@"
+
+# Nautilus/Nemo/Caja Python extensions: the main build already placed these under
+# $TARGETDIR as part of the normal package install; copy them to the real path each
+# file manager scans for extensions.
+for fm in nautilus nemo caja; do
+    src="$TARGETDIR/share/$fm-python/extensions/syncstate-$APP_SHORTNAME.py"
+    if [ -f "$src" ]; then
+        mkdir -p "/usr/share/$fm-python/extensions"
+        cp -f "$src" "/usr/share/$fm-python/extensions/syncstate-$APP_SHORTNAME.py"
+    fi
+done
+
+# Status emblem icons used by the extension above, at every size the build generated.
+for size in 128x128 16x16 256x256 32x32 48x48 64x64 72x72; do
+    for variant in ok ok_shared sync sync_shared warn warn_shared error error_shared locked; do
+        name="${APP_SHORTNAME}_${variant}.png"
+        src="$TARGETDIR/share/icons/hicolor/$size/apps/$name"
+        if [ -f "$src" ]; then
+            mkdir -p "/usr/share/icons/hicolor/$size/apps"
+            cp -f "$src" "/usr/share/icons/hicolor/$size/apps/$name"
+        fi
+    done
+done
+
+# Dolphin (KDE) action + overlay-icon plugins, if the build produced them. The exact
+# plugin directory (qt5/qt6, lib vs lib64 vs lib/<triplet>) depends on the KDE
+# Frameworks version found on the build machine, so this mirrors whatever relative
+# path actually exists under $TARGETDIR instead of hard-coding one.
+for src in "$TARGETDIR"/lib*/qt*/plugins/kf*/overlayicon "$TARGETDIR"/lib*/qt*/plugins/kf*/kfileitemaction; do
+    [ -d "$src" ] || continue
+    rel=${src#"$TARGETDIR"/}
+    mkdir -p "/usr/$rel"
+    cp -f "$src"/*$APP_EXEC* "/usr/$rel/" 2>/dev/null || true
+done
+for src in "$TARGETDIR"/lib*/lib"$APP_EXEC"dolphinpluginhelper.so*; do
+    [ -f "$src" ] || continue
+    rel=${src#"$TARGETDIR"/}
+    mkdir -p "/usr/$(dirname "$rel")"
+    cp -f "$src" "/usr/$rel"
+done
+
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true

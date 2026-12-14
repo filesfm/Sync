@@ -3,6 +3,7 @@ set -e
 
 APP="@APPLICATION_EXECUTABLE@"
 APP_NAME="@APPLICATION_NAME@"
+APP_SHORTNAME="@APPLICATION_SHORTNAME@"
 TARGETDIR="@QTIFW_TARGET_DIR@"
 LINUX_APP_ID="@LINUX_APPLICATION_ID@"
 
@@ -25,5 +26,29 @@ fi
 pkill -x "$APP" 2>/dev/null || true
 sleep 1
 pkill -9 -x "$APP" 2>/dev/null || true
+
+# Remove the file-manager integration files integrate.sh placed outside $TARGETDIR,
+# before maintenancetool purges $TARGETDIR (the Dolphin plugin path below is only
+# known by looking at what is still there).
+for fm in nautilus nemo caja; do
+    rm -f "/usr/share/$fm-python/extensions/syncstate-$APP_SHORTNAME.py"
+done
+for size in 128x128 16x16 256x256 32x32 48x48 64x64 72x72; do
+    for variant in ok ok_shared sync sync_shared warn warn_shared error error_shared locked; do
+        rm -f "/usr/share/icons/hicolor/$size/apps/${APP_SHORTNAME}_${variant}.png"
+    done
+done
+for src in "$TARGETDIR"/lib*/qt*/plugins/kf*/overlayicon "$TARGETDIR"/lib*/qt*/plugins/kf*/kfileitemaction; do
+    [ -d "$src" ] || continue
+    rel=${src#"$TARGETDIR"/}
+    rm -f "/usr/$rel"/*$APP*
+done
+for src in "$TARGETDIR"/lib*/lib"$APP"dolphinpluginhelper.so*; do
+    [ -f "$src" ] || continue
+    rel=${src#"$TARGETDIR"/}
+    rm -f "/usr/$rel"
+done
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
 
 "$TARGETDIR/maintenancetool" --al --am -c purge

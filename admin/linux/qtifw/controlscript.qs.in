@@ -1,0 +1,27 @@
+function Controller() {
+    gui.showSettingsButton(false);
+}
+
+// QtIFW has its own built-in check (TargetDirectoryPage::validatePage) that blocks the
+// wizard with a plain "already exists and contains an installation" error when TargetDir
+// already holds one, and offers no way to proceed from there. Catch it ourselves as soon
+// as the Installation Folder page is shown, before the user can even hit that dead end,
+// and offer to launch the existing maintenancetool instead.
+//
+// This must live in a dedicated ControlScript (referenced from config.xml), not a
+// package's own <Script> (installscript.qs, referenced from package.xml): QtIFW only
+// loads Controller.prototype.* hooks from the former.
+Controller.prototype.TargetDirectoryPageCallback = function() {
+    var targetDir = installer.value("TargetDir");
+    if (installer.fileExists(targetDir + "/maintenancetool")) {
+        var run = QMessageBox.question("@QTIFW_PACKAGE_ID@.existingInstall",
+            "@APPLICATION_NAME@",
+            "@APPLICATION_NAME@ is already installed in " + targetDir + ".\n\n" +
+            "Run its maintenance tool to repair, update or remove it instead?",
+            QMessageBox.Yes | QMessageBox.No);
+        if (run == QMessageBox.Yes) {
+            installer.execute(targetDir + "/maintenancetool", new Array());
+        }
+        gui.clickButton(buttons.CancelButton);
+    }
+}
