@@ -45,6 +45,23 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
     return label;
 }
 
+// Gives the label the height its text needs at the given width, with its top edge at `top`.
+// Returns the label's bottom edge, so the next control can go below it.
+static CGFloat placeLabel(NSTextField *label, CGFloat x, CGFloat top, CGFloat width)
+{
+    label.preferredMaxLayoutWidth = width;
+    const CGFloat height = ceil([label.cell cellSizeForBounds:NSMakeRect(0, 0, width, CGFLOAT_MAX)].height);
+    label.frame = NSMakeRect(x, top - height, width, height);
+    return top - height;
+}
+
+// Places a button with its top edge at `top` and returns its bottom edge.
+static CGFloat placeButton(NSButton *button, CGFloat top)
+{
+    button.frame = NSMakeRect(16, top - 24, 130, 24);
+    return top - 24;
+}
+
 - (instancetype)initWithSection:(id)parent
 {
     if (!(self = [super initWithSection:parent])) {
@@ -58,41 +75,44 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
     NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 418, 330)];
 
     _subtitle = wrappingLabel([NSString stringWithFormat:@"%@ is already installed on this Mac. Select the operation you wish to perform.", _appName],
-                              NSMakeRect(20, 292, 378, 32));
+                              NSZeroRect);
     [view addSubview:_subtitle];
 
     _repairButton = [NSButton buttonWithTitle:@"Repair" target:self action:@selector(repair:)];
-    _repairButton.frame = NSMakeRect(16, 256, 130, 24);
     [view addSubview:_repairButton];
     _repairText = wrappingLabel([NSString stringWithFormat:@"Reinstalls %@ to fix missing or damaged files. Your accounts, settings and synced files are kept.", _appName],
-                                NSMakeRect(40, 222, 358, 28));
+                                NSZeroRect);
     [view addSubview:_repairText];
 
     _removeButton = [NSButton buttonWithTitle:@"Remove" target:self action:@selector(remove:)];
-    _removeButton.frame = NSMakeRect(16, 184, 130, 24);
     [view addSubview:_removeButton];
     _removeText = wrappingLabel([NSString stringWithFormat:@"Removes %@ from this Mac. Your settings and synced files are kept.", _appName],
-                                NSMakeRect(40, 150, 358, 28));
+                                NSZeroRect);
     [view addSubview:_removeText];
 
     _fullRemoveButton = [NSButton buttonWithTitle:@"Full Remove" target:self action:@selector(fullRemove:)];
-    _fullRemoveButton.frame = NSMakeRect(16, 112, 130, 24);
     [view addSubview:_fullRemoveButton];
     _fullRemoveText = wrappingLabel([NSString stringWithFormat:@"Removes %@ from this Mac, and also deletes its settings, logs and cache. Your synced files are kept.", _appName],
-                                NSMakeRect(40, 78, 358, 28));
+                                NSZeroRect);
     [view addSubview:_fullRemoveText];
 
-    _spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 34, 16, 16)];
+    // Lay out top to bottom, each description as tall as its text, so no line is cut off.
+    CGFloat y = placeLabel(_subtitle, 20, 326, 378) - 12;
+    y = placeLabel(_repairText, 40, placeButton(_repairButton, y) - 4, 358) - 14;
+    y = placeLabel(_removeText, 40, placeButton(_removeButton, y) - 4, 358) - 14;
+    y = placeLabel(_fullRemoveText, 40, placeButton(_fullRemoveButton, y) - 4, 358) - 10;
+
+    _spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, y - 16, 16, 16)];
     _spinner.style = NSProgressIndicatorStyleSpinning;
     _spinner.controlSize = NSControlSizeSmall;
     _spinner.displayedWhenStopped = NO;
     [view addSubview:_spinner];
 
-    _status = wrappingLabel(@"", NSMakeRect(44, 4, 354, 44));
+    _status = wrappingLabel(@"", NSMakeRect(44, 4, 354, MAX(y - 4, 32)));
     [view addSubview:_status];
 
-    _closeButton = [NSButton buttonWithTitle:@"Close Installer" target:self action:@selector(closeInstaller:)];
-    _closeButton.frame = NSMakeRect(16, 256, 200, 24);
+    _closeButton = [NSButton buttonWithTitle:@"Close" target:self action:@selector(closeInstaller:)];
+    _closeButton.frame = NSMakeRect(16, 256, 160, 24);
     _closeButton.hidden = YES;
     [view addSubview:_closeButton];
 
@@ -102,7 +122,7 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
 
 - (NSString *)title
 {
-    return @"Repair or remove installation";
+    return @"Install, repair or remove";
 }
 
 - (void)willEnterPane:(InstallerSectionDirection)dir
@@ -110,7 +130,6 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
     // Like the MSI: nothing goes ahead until Repair or Remove is chosen.
     self.nextEnabled = NO;
 }
-
 - (void)repair:(id)sender
 {
     self.nextEnabled = YES;
@@ -226,10 +245,12 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
         _removeText.hidden = YES;
         _fullRemoveButton.hidden = YES;
         _fullRemoveText.hidden = YES;
-        _status.frame = NSMakeRect(20, 240, 378, 70);
         _status.stringValue = _fullRemove
             ? [NSString stringWithFormat:@"%@ was removed from this Mac, along with its settings, logs and cache.\n\nYour synced files were kept.", _appName]
             : [NSString stringWithFormat:@"%@ was removed from this Mac.\n\nYour settings and synced files were kept.", _appName];
+        // The message, as tall as its text, then the Close button below it.
+        const CGFloat messageBottom = placeLabel(_status, 20, 326, 378);
+        _closeButton.frame = NSMakeRect(16, messageBottom - 16 - 24, 160, 24);
         _closeButton.hidden = NO;
         self.previousEnabled = NO;
         self.nextEnabled = NO;
@@ -253,7 +274,29 @@ static NSTextField *wrappingLabel(NSString *text, NSRect frame)
 
 - (void)closeInstaller:(id)sender
 {
-    [NSApp terminate:nil];
+    // On current macOS the pane runs in a helper process of Installer, so [NSApp terminate:] would end only
+    // that helper, and Installer would report that "a program run by this package" failed. Ask Installer
+    // itself to quit: the frontmost Installer is the one showing this pane.
+    NSRunningApplication *installer = nil;
+    NSRunningApplication *frontmost = NSWorkspace.sharedWorkspace.frontmostApplication;
+    if ([frontmost.bundleIdentifier isEqualToString:@"com.apple.installer"]) {
+        installer = frontmost;
+    } else {
+        installer = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.installer"].firstObject;
+    }
+
+    if (installer && installer.processIdentifier != getpid() && [installer terminate]) {
+        return;
+    }
+    if (installer.processIdentifier == getpid()) {
+        // Older macOS: the pane runs inside Installer itself.
+        [NSApp terminate:nil];
+        return;
+    }
+
+    _closeButton.hidden = YES;
+    _status.stringValue = [_status.stringValue stringByAppendingString:@"\n\nYou can now close this window."];
+    placeLabel(_status, 20, 326, 378);
 }
 
 @end
