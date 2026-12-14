@@ -10,7 +10,7 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreServices/CoreServices.h>
-#import <Foundation/NSUserDefaults.h>
+#import <Foundation/Foundation.h>
 #import <ServiceManagement/SMAppService.h>
 
 static_assert(__has_feature(objc_arc), "The native macOS utilities require ARC.");
@@ -57,7 +57,43 @@ bool Utility::hasSystemLaunchOnStartup(const QString &appName)
 
 void Utility::removeFavLink(const QString &folder)
 {
-    Q_UNUSED(folder)
+    // Finder: remove the folder from "Favorites" on the left sidebar again
+    if (folder.isEmpty()) {
+        return;
+    }
+
+    NSURL *folderUrl = [NSURL fileURLWithPath:folder.toNSString() isDirectory:YES];
+    NSString *folderPath = folderUrl.URLByStandardizingPath.URLByResolvingSymlinksInPath.path;
+
+    // See setupFavLink: LSSharedFileList is deprecated but there is no public replacement.
+    QT_WARNING_PUSH
+    QT_WARNING_DISABLE_DEPRECATED
+    LSSharedFileListRef placesItems = LSSharedFileListCreate(nullptr, kLSSharedFileListFavoriteItems, nullptr);
+    if (!placesItems) {
+        return;
+    }
+    QScopeGuard freePlaces([placesItems]() { CFRelease(placesItems); });
+
+    UInt32 seed = 0;
+    CFArrayRef snapshot = LSSharedFileListCopySnapshot(placesItems, &seed);
+    if (!snapshot) {
+        return;
+    }
+    QScopeGuard freeSnapshot([snapshot]() { CFRelease(snapshot); });
+
+    for (CFIndex i = 0; i < CFArrayGetCount(snapshot); ++i) {
+        auto item = (LSSharedFileListItemRef)CFArrayGetValueAtIndex(snapshot, i);
+        CFURLRef itemUrlRef = LSSharedFileListItemCopyResolvedURL(item, kLSSharedFileListNoUserInteraction | kLSSharedFileListDoNotMountVolumes, nullptr);
+        if (!itemUrlRef) {
+            continue;
+        }
+        NSURL *itemUrl = (__bridge_transfer NSURL *)itemUrlRef;
+        NSString *itemPath = itemUrl.URLByStandardizingPath.URLByResolvingSymlinksInPath.path;
+        if ([itemPath isEqualToString:folderPath]) {
+            LSSharedFileListItemRemove(placesItems, item);
+        }
+    }
+    QT_WARNING_POP
 }
 
 void Utility::migrateFavLink(const QString &folder)
