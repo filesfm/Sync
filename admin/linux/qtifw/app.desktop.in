@@ -10,9 +10,14 @@ Keywords=@APPLICATION_NAME@;syncing;file;sharing;
 X-GNOME-Autostart-Delay=3
 MimeType=application/vnd.@APPLICATION_EXECUTABLE@;x-scheme-handler/@APPLICATION_URI_HANDLER_SCHEME@;
 X-SingleMainWindow=true
-Actions=Quit;
+Actions=Quit;Maintenance;
 
 [Desktop Action Quit]
 Exec=@QTIFW_TARGET_DIR@/bin/@APPLICATION_EXECUTABLE@ --quit
 Name=Quit @APPLICATION_NAME@
+Icon=@QTIFW_ICON_PATH@
+
+[Desktop Action Maintenance]
+Exec=@QTIFW_TARGET_DIR@/bin/@APPLICATION_EXECUTABLE@ --maintenance
+Name=Repair or Remove @APPLICATION_NAME@
 Icon=@QTIFW_ICON_PATH@

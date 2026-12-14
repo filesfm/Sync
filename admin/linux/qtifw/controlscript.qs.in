@@ -17,10 +17,12 @@ Controller.prototype.TargetDirectoryPageCallback = function() {
         var run = QMessageBox.question("@QTIFW_PACKAGE_ID@.existingInstall",
             "@APPLICATION_NAME@",
             "@APPLICATION_NAME@ is already installed in " + targetDir + ".\n\n" +
-            "Run its maintenance tool to repair, update or remove it instead?",
+            "Repair or remove it instead?",
             QMessageBox.Yes | QMessageBox.No);
         if (run == QMessageBox.Yes) {
-            installer.execute(targetDir + "/maintenancetool", new Array());
+            // The app's own Repair / Remove / Full Remove dialog, not QtIFW's
+            // generic Add-or-remove/Update/Remove-all maintenance wizard.
+            installer.execute(targetDir + "/bin/@APPLICATION_EXECUTABLE@", ["--maintenance"]);
         }
         gui.clickButton(buttons.CancelButton);
     }
