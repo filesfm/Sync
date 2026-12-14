@@ -39,6 +39,13 @@
                     Execute="deferred"
                     Impersonate="yes" />
 
+        <CustomAction Id="RemoveCache"
+                    Return="ignore"
+                    BinaryKey="NCMsiHelper"
+                    DllEntry="RemoveCache"
+                    Execute="deferred"
+                    Impersonate="yes" />
+
         <CustomAction Id="RemoveAppDataAndSettings"
                     Return="ignore"
                     BinaryKey="NCMsiHelper"

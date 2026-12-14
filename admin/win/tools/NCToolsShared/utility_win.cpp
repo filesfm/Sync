@@ -345,10 +345,44 @@ std::wstring Utility::getConfigPath(const std::wstring &appName)
     }
     std::wstring path = pszPath + PathSeparator + appName + PathSeparator;
     CoTaskMemFree(pszPath);
-             
+
     auto newLocation = path;
 
     return newLocation;
+}
+
+static std::wstring getLocalAppDataPath(const std::wstring &appName)
+{
+    // Matches QStandardPaths::CacheLocation's resolution for Windows (FOLDERID_LocalAppData),
+    // the same one ConfigFile/the systray disk cache use.
+    PWSTR pszPath = nullptr;
+    if (!SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &pszPath)) || !pszPath) {
+        return {};
+    }
+    std::wstring path = pszPath + PathSeparator + appName + PathSeparator;
+    CoTaskMemFree(pszPath);
+    return path;
+}
+
+static void deleteDirectoryRecursively(std::wstring path)
+{
+    if (path.empty()) {
+        return;
+    }
+
+    // SHFileOperationW's pFrom must be double-NUL-terminated and must not end in a
+    // path separator for FO_DELETE to remove the directory itself.
+    if (path.back() == PathSeparator[0]) {
+        path.pop_back();
+    }
+    path.push_back(L'\0');
+    path.push_back(L'\0');
+
+    SHFILEOPSTRUCTW fileOp = {};
+    fileOp.wFunc = FO_DELETE;
+    fileOp.pFrom = path.data();
+    fileOp.fFlags = FOF_NO_UI;
+    SHFileOperationW(&fileOp);
 }
 
 void Utility::waitForNsisUninstaller(const std::wstring &appShortName)
@@ -410,32 +444,32 @@ void Utility::removeNavigationPaneEntries(const std::wstring &appName)
     }
 }
 
+void Utility::removeLocalAppDataCache(const std::wstring &appName)
+{
+    if (appName.empty()) {
+        return;
+    }
+
+    // %LOCALAPPDATA%\<appName>\ holds only disposable cache (e.g. cache\qmlcache\*.qmlc),
+    // never user data, so this is always safe to remove on a real uninstall.
+    deleteDirectoryRecursively(getLocalAppDataPath(appName));
+}
+
 void Utility::removeAppDataAndSettings(const std::wstring &appName)
 {
     if (appName.empty()) {
         return;
     }
 
-    // Delete the app's own config/cache folder (config.ini, sync journal .db files, logs),
-    // matching ConfigFile::configPath()'s resolution for Windows (FOLDERID_RoamingAppData).
-    std::wstring configPath = Utility::getConfigPath(appName);
-    if (!configPath.empty()) {
-        // SHFileOperationW's pFrom must be double-NUL-terminated and must not end in a
-        // path separator for FO_DELETE to remove the directory itself.
-        if (configPath.back() == PathSeparator[0]) {
-            configPath.pop_back();
-        }
-        configPath.push_back(L'\0');
-        configPath.push_back(L'\0');
+    // Delete the app's own config/settings folder (config.ini, sync journal .db files,
+    // logs), matching ConfigFile::configPath()'s resolution for Windows
+    // (FOLDERID_RoamingAppData).
+    deleteDirectoryRecursively(Utility::getConfigPath(appName));
 
-        SHFILEOPSTRUCTW fileOp = {};
-        fileOp.wFunc = FO_DELETE;
-        fileOp.pFrom = configPath.data();
-        fileOp.fFlags = FOF_NO_UI;
-        SHFileOperationW(&fileOp);
-    }
-
-    // Delete the autostart ("Run") entry written by Utility::setLaunchOnStartup in the app itself.
+    // The autostart ("Run") entry written by Utility::setLaunchOnStartup is itself a user
+    // setting, so -- like the config folder above -- it's only removed on "Full Remove",
+    // not on a plain uninstall; see RemoveAppDataAndSettings's FULLREMOVE=1 condition in
+    // Nextcloud.wxs.
     Utility::registryDeleteKeyValue(HKEY_CURRENT_USER, LR"(Software\Microsoft\Windows\CurrentVersion\Run)", appName);
 }
 

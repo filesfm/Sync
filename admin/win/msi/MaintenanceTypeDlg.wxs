@@ -8,8 +8,11 @@
  * of the stock dialog. Full Remove follows exactly the same path as stock Remove (same
  * WixUI_InstallMode="Remove", same REMOVE=ALL handling in VerifyReadyDlg) and
  * additionally sets FULLREMOVE=1, which Nextcloud.wxs uses to run one extra custom
- * action that deletes the app's own settings/cache and autostart entry. The three
- * original options are otherwise unchanged in behavior; only the icon-button layout is
+ * action that deletes the app's own settings/logs (real user data, e.g. account/sync
+ * setup) and its autostart entry (a user setting). Every uninstall, Full Remove or not,
+ * already removes the %LOCALAPPDATA% cache on its own, since that's disposable data
+ * rather than a setting. The three original options are otherwise unchanged in
+ * behavior; only the icon-button layout is
  * replaced with plain buttons to make room for the fourth option within the dialog's
  * fixed 370x270 size.
  *
@@ -41,14 +44,14 @@
                     <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="1">1</Publish>
                     <Publish Property="WixUI_InstallMode" Value="Remove" Order="2">1</Publish>
                 </Control>
-                <Control Id="RemoveText" Type="Text" X="95" Y="140" Width="255" Height="30" NoPrefix="yes" Text="!(loc.MaintenanceTypeDlgRemoveText)" />
+                <Control Id="RemoveText" Type="Text" X="95" Y="140" Width="255" Height="30" NoPrefix="yes" Text="Removes [ProductName] from this computer, including its cache. Your settings, autostart entry and synced files are kept." />
 
                 <Control Id="FullRemoveButton" Type="PushButton" X="20" Y="183" Width="70" Height="20" Text="Full Remove">
                     <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="1">1</Publish>
                     <Publish Property="WixUI_InstallMode" Value="Remove" Order="2">1</Publish>
                     <Publish Property="FULLREMOVE" Value="1" Order="3">1</Publish>
                 </Control>
-                <Control Id="FullRemoveText" Type="Text" X="95" Y="183" Width="255" Height="30" NoPrefix="yes" Text="Removes [ProductName] from this computer, and also deletes its settings, logs and cache. Your synced files are kept." />
+                <Control Id="FullRemoveText" Type="Text" X="95" Y="183" Width="255" Height="30" NoPrefix="yes" Text="Removes [ProductName] from this computer, and also deletes its settings, logs and autostart entry. Your synced files are kept." />
 
                 <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
                 <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
