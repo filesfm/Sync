@@ -1,5 +1,7 @@
 function Controller() {
     gui.showSettingsButton(false);
+    installer.setDefaultPageVisible(QInstaller.ComponentSelection, false);
+    installer.setDefaultPageVisible(QInstaller.LicenseCheck, false);
 }
 
 // QtIFW has its own built-in check (TargetDirectoryPage::validatePage) that blocks the
@@ -18,7 +20,7 @@ Controller.prototype.TargetDirectoryPageCallback = function() {
             "@APPLICATION_NAME@",
             "@APPLICATION_NAME@ is already installed in " + targetDir + ".\n\n" +
             "Repair or remove it instead?",
-            QMessageBox.Yes | QMessageBox.No);
+            QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel);
         if (run == QMessageBox.Yes) {
             // The app's own Repair / Remove / Full Remove dialog, not QtIFW's
             // generic Add-or-remove/Update/Remove-all maintenance wizard.

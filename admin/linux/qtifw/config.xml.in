@@ -2,7 +2,7 @@
 <Installer>
     <Name>@APPLICATION_NAME@</Name>
     <Version>@MIRALL_VERSION_MAJOR@.@MIRALL_VERSION_MINOR@.@MIRALL_VERSION_PATCH@</Version>
-    <Title>@APPLICATION_NAME@ Setup</Title>
+    <Title>@APPLICATION_NAME@</Title>
     <Publisher>@APPLICATION_VENDOR@</Publisher>
     <ProductUrl>https://files.fm</ProductUrl>
     <TargetDir>@QTIFW_TARGET_DIR@</TargetDir>
@@ -10,6 +10,6 @@
     <ControlScript>controlscript.qs</ControlScript>
     <InstallerWindowIcon>@QTIFW_ICON_PATH@</InstallerWindowIcon>
     <RunProgram>@QTIFW_TARGET_DIR@/bin/@APPLICATION_EXECUTABLE@</RunProgram>
-    <RunProgramDescription>@APPLICATION_NAME@</RunProgramDescription>
+    <RunProgramDescription>Start @APPLICATION_NAME@</RunProgramDescription>
     <AllowNonAsciiCharacters>true</AllowNonAsciiCharacters>
 </Installer>

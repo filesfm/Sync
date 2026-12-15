@@ -17,6 +17,11 @@ if [ -n "$PKEXEC_UID" ]; then
     if [ -n "$USER_HOME" ] && [ -f "$USER_HOME/.config/autostart/$LINUX_APP_ID.desktop" ]; then
         rm -f "$USER_HOME/.config/autostart/$LINUX_APP_ID.desktop"
     fi
+    if [ -n "$USER_HOME" ] && [ -f "$USER_HOME/.config/gtk-3.0/bookmarks" ]; then
+        APP_NAME_URLENC=$(printf '%s' "$APP_NAME" | sed 's/ /%20/g')
+        grep -v -F -e "$APP_NAME" -e "$APP_NAME_URLENC" "$USER_HOME/.config/gtk-3.0/bookmarks" > "$USER_HOME/.config/gtk-3.0/bookmarks.tmp" 2>/dev/null \
+            && mv "$USER_HOME/.config/gtk-3.0/bookmarks.tmp" "$USER_HOME/.config/gtk-3.0/bookmarks"
+    fi
     if [ "$FULL" = "1" ] && [ -n "$USER_HOME" ]; then
         rm -rf "$USER_HOME/.config/$APP_NAME"
         rm -rf "$USER_HOME/.cache/$APP_NAME"
