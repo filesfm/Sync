@@ -158,7 +158,7 @@ static CGFloat placeButton(NSButton *button, CGFloat top)
 {
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = [NSString stringWithFormat:@"Full Remove %@?", _appName];
-    alert.informativeText = @"The app, its Finder sidebar entries, its login item and its Finder extension will be removed, "
+    alert.informativeText = @"The app, its Dock icon, its Finder sidebar entries, its login item and its Finder extension will be removed, "
                             @"and its settings, logs and cache will be deleted. Your synced files and logins are kept. "
                             @"You will be asked for an administrator password.";
     [alert addButtonWithTitle:@"Full Remove"];

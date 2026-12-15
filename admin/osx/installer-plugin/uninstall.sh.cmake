@@ -7,7 +7,8 @@
 # Like the Windows MSI uninstall, this removes the app and its system integration
 # (Finder sidebar entries, login item, Finder extension, installer receipt) and keeps
 # the keychain logins and synced folders either way. Plain Remove also keeps the
-# settings, logs and cache; Full Remove (third argument "full") deletes those too.
+# settings, logs and cache; Full Remove (third argument "full") deletes those too, and
+# takes the app's icon out of the Dock.
 #
 # Exit codes: 0 removed, 1 the app bundle could not be removed, 2 bad arguments.
 
@@ -31,6 +32,44 @@ log() {
 
 run_as_user() {
     launchctl asuser "$uid" sudo -u "$user" -H "$@"
+}
+
+# Takes the app out of the user's Dock, both pinned and under recent apps, where macOS would
+# otherwise keep showing it with a question mark. Copies of the app elsewhere are left alone.
+remove_from_dock() {
+    local plist key index url changed=""
+    local app_url="file://${APP_PATH// /%20}"
+    plist="$(mktemp -t dock)" || return 1
+    if ! run_as_user defaults export com.apple.dock - > "$plist"; then
+        rm -f "$plist"
+        return 1
+    fi
+
+    for key in persistent-apps recent-apps; do
+        index=0
+        while /usr/libexec/PlistBuddy -c "Print :${key}:${index}" "$plist" >/dev/null 2>&1; do
+            url="$(/usr/libexec/PlistBuddy -c "Print :${key}:${index}:tile-data:file-data:_CFURLString" "$plist" 2>/dev/null)"
+            url="${url%/}"
+            if [ "$url" = "$app_url" ] || [ "$url" = "$APP_PATH" ]; then
+                # The next entry moves to this index.
+                /usr/libexec/PlistBuddy -c "Delete :${key}:${index}" "$plist" || break
+                changed=1
+            else
+                index=$((index + 1))
+            fi
+        done
+    done
+
+    if [ -n "$changed" ]; then
+        log "Removing $APP_NAME from the Dock"
+        if ! run_as_user defaults import com.apple.dock - < "$plist"; then
+            rm -f "$plist"
+            return 1
+        fi
+        # The Dock only reads its settings when it starts; macOS restarts it at once.
+        run_as_user killall Dock
+    fi
+    rm -f "$plist"
 }
 
 log "Removing $APP_NAME for $user"
@@ -82,7 +121,12 @@ if [ -e "$APP_PATH" ]; then
     rm -rf "$APP_PATH"
 fi
 
-# 6. Forget the installer receipts.
+# 6. Full Remove: take the app out of the Dock, once it is really gone.
+if [ "$full" = "full" ] && [ ! -e "$APP_PATH" ]; then
+    remove_from_dock 2>&1 || log "Could not remove $APP_NAME from the Dock"
+fi
+
+# 7. Forget the installer receipts.
 for receipt in $(pkgutil --pkgs | grep -E "^$(printf '%s' "$INSTALLER_ID" | sed 's/\./\\./g')(\.|$)"); do
     log "Forgetting installer receipt $receipt"
     pkgutil --forget "$receipt" >/dev/null 2>&1
