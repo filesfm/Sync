@@ -759,6 +759,10 @@ void AccountSettings::slotShowSyncDirectionMenu(const QPoint &pos, Folder *folde
     ac = menu->addAction(tr("Upload only (back up this computer to the server)"));
     ac->setCheckable(true);
     ac->setChecked(folder->syncDirection() == SyncDirectionMode::UploadOnly);
+    if (folder->virtualFilesEnabled()) {
+        ac->setEnabled(false);
+        ac->setText(tr("Upload only (not available with virtual files)"));
+    }
     connect(ac, &QAction::triggered, this, [this]() { slotSetFolderSyncDirection(SyncDirectionMode::UploadOnly); });
 
     ac = menu->addAction(tr("Download only (mirror the server to this computer)"));
@@ -806,12 +810,8 @@ void AccountSettings::slotFolderListClicked(const QModelIndex &indx)
         if (const auto folder = FolderMan::instance()->folder(alias)) {
             const auto text = FolderStatusDelegate::syncDirectionButtonText(folder->syncDirection());
             if (FolderStatusDelegate::syncDirectionButtonRect(treeView->visualRect(indx), layoutDirection(), text).contains(pos)) {
-                if (folder->virtualFilesEnabled()) {
-                    QToolTip::showText(QCursor::pos(), tr("Not available while virtual files are enabled."), this);
-                } else {
-                    treeView->setCurrentIndex(indx);
-                    slotShowSyncDirectionMenu(QCursor::pos(), folder);
-                }
+                treeView->setCurrentIndex(indx);
+                slotShowSyncDirectionMenu(QCursor::pos(), folder);
                 return;
             }
         }
@@ -857,9 +857,8 @@ void AccountSettings::slotFolderWizardAccepted()
 
     if (folderWizard->property("useVirtualFiles").toBool()) {
         definition.virtualFilesMode = bestAvailableVfsMode();
-    } else {
-        definition.syncDirection = static_cast<SyncDirectionMode>(folderWizard->property("syncDirectionMode").toInt());
     }
+    definition.syncDirection = static_cast<SyncDirectionMode>(folderWizard->property("syncDirectionMode").toInt());
 
     {
         QDir dir(definition.localPath);
@@ -982,6 +981,19 @@ void AccountSettings::slotEnableVfsCurrentFolder()
             return;
         }
 
+        if (folder->syncDirection() == SyncDirectionMode::UploadOnly) {
+            const QPointer<Folder> guardedFolder(folder);
+            const auto answer = QMessageBox::warning(this,
+                tr("Switch to syncing both ways?"),
+                tr("This folder is set to upload only, which is not available with virtual files. "
+                   "Enabling virtual files will switch it to sync both ways: changes and deletions "
+                   "made on the server will then also be applied to this computer."),
+                QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Cancel);
+            if (answer != QMessageBox::Ok || !guardedFolder) {
+                return;
+            }
+        }
+
 #ifdef Q_OS_WIN
         // we might need to add or remove the panel entry as cfapi brings this feature out of the box
         FolderMan::instance()->navigationPaneHelper().scheduleUpdateCloudStorageRegistry();
@@ -1000,6 +1012,10 @@ void AccountSettings::slotEnableVfsCurrentFolder()
             auto ok = false;
             const auto oldBlacklist = folder->journalDb()->getSelectiveSyncList(SyncJournalDb::SelectiveSyncBlackList, &ok);
             folder->journalDb()->setSelectiveSyncList(SyncJournalDb::SelectiveSyncBlackList, {});
+
+            if (folder->syncDirection() == SyncDirectionMode::UploadOnly) {
+                folder->setSyncDirection(SyncDirectionMode::Bidirectional);
+            }
 
             // Change the folder vfs mode and load the plugin
             folder->setVirtualFilesEnabled(true);
@@ -1109,7 +1125,8 @@ void AccountSettings::slotSetFolderSyncDirection(SyncDirectionMode direction)
     const auto folder = folderMan->folder(selectedFolderAlias());
     const auto selected = _ui->_folderList->selectionModel()->currentIndex();
 
-    if (!selected.isValid() || !folder || folder->virtualFilesEnabled()) {
+    if (!selected.isValid() || !folder
+        || (folder->virtualFilesEnabled() && direction == SyncDirectionMode::UploadOnly)) {
         return;
     }
 

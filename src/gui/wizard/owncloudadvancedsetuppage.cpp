@@ -27,6 +27,7 @@
 #include "wizard/owncloudwizardcommon.h"
 #include "wizard/owncloudadvancedsetuppage.h"
 #include "account.h"
+#include "guiutility.h"
 #include "theme.h"
 #include "configfile.h"
 #include "selectivesyncdialog.h"
@@ -98,10 +99,15 @@ OwncloudAdvancedSetupPage::OwncloudAdvancedSetupPage(OwncloudWizard *wizard)
     _ui.cbSyncDirection->addItem(tr("Upload only (back up this computer to the server)"), static_cast<int>(SyncDirectionMode::UploadOnly));
     _ui.cbSyncDirection->addItem(tr("Download only (mirror the server to this computer)"), static_cast<int>(SyncDirectionMode::DownloadOnly));
     connect(_ui.rVirtualFileSync, &QRadioButton::toggled, this, [this](const bool checked) {
+#ifdef BUILD_FILE_PROVIDER_MODULE
+        // The File Provider doesn't go through the sync engine, so it has no direction
         _ui.cbSyncDirection->setEnabled(!checked);
         if (checked) {
             _ui.cbSyncDirection->setCurrentIndex(0);
         }
+#else
+        Utility::updateSyncDirectionCombo(_ui.cbSyncDirection, checked);
+#endif
     });
 
     const auto theme = Theme::instance();
@@ -420,9 +426,11 @@ bool OwncloudAdvancedSetupPage::useVirtualFileSync() const
 
 SyncDirectionMode OwncloudAdvancedSetupPage::syncDirection() const
 {
+#ifdef BUILD_FILE_PROVIDER_MODULE
     if (useVirtualFileSync()) {
         return SyncDirectionMode::Bidirectional;
     }
+#endif
     return static_cast<SyncDirectionMode>(_ui.cbSyncDirection->currentData().toInt());
 }
 

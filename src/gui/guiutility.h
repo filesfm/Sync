@@ -21,6 +21,8 @@
 
 #include "common/pinstate.h"
 
+class QComboBox;
+
 namespace OCC {
 namespace Utility {
 
@@ -77,6 +79,13 @@ namespace Utility {
 
     /** Translated text for "free up local space" (and unpinning the item) */
     QString vfsFreeSpaceActionText();
+
+    /** Enables the directions of a sync direction combo box that work with or without virtual files.
+     *
+     * Upload only isn't supported with virtual files: if it is selected, falls back to both ways.
+     * The item data must be SyncDirectionMode values.
+     */
+    void updateSyncDirectionCombo(QComboBox *combo, bool useVirtualFiles);
 
 } // namespace Utility
 } // namespace OCC

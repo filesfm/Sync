@@ -84,6 +84,13 @@ void markForDehydration(FakeFolder &folder, const QByteArray &path)
     journal.schedulePathForRemoteDiscovery(record._path);
 }
 
+void setSyncDirection(FakeFolder &folder, SyncDirectionMode direction)
+{
+    auto options = folder.syncEngine().syncOptions();
+    options._syncDirection = direction;
+    folder.syncEngine().setSyncOptions(options);
+}
+
 QSharedPointer<Vfs> setupVfs(FakeFolder &folder)
 {
     auto suffixVfs = QSharedPointer<Vfs>(createVfsFromPlugin(Vfs::WithSuffix).release());
@@ -2043,6 +2050,95 @@ private Q_SLOTS:
 
         const auto localFileLocked = QFileInfo{fakeFolder.localPath() + u"A/a1" + DVSUFFIX};
         QVERIFY(!localFileLocked.isWritable());
+    }
+
+    void testDownloadOnly_localRemovalsAreRestored()
+    {
+        FakeFolder fakeFolder{FileInfo{}};
+        setupVfs(fakeFolder);
+        setSyncDirection(fakeFolder, SyncDirectionMode::DownloadOnly);
+
+        fakeFolder.remoteModifier().mkdir("A");
+        fakeFolder.remoteModifier().insert("A/a1");
+        fakeFolder.remoteModifier().insert("A/a2");
+        fakeFolder.remoteModifier().insert("b1");
+        QVERIFY(fakeFolder.syncOnce());
+        const auto remoteState = fakeFolder.currentRemoteState();
+
+        // A single placeholder
+        fakeFolder.localModifier().remove("b1" DVSUFFIX);
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(fakeFolder.syncEngine().isAnotherSyncNeeded() != NoFollowUpSync);
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(fakeFolder.currentLocalState().find("b1" DVSUFFIX));
+
+        // A whole folder
+        fakeFolder.localModifier().remove("A");
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(fakeFolder.currentLocalState().find("A/a1" DVSUFFIX));
+        QVERIFY(fakeFolder.currentLocalState().find("A/a2" DVSUFFIX));
+
+        QCOMPARE(fakeFolder.currentRemoteState(), remoteState);
+    }
+
+    void testDownloadOnly_localMovesAreUndone()
+    {
+        FakeFolder fakeFolder{FileInfo{}};
+        setupVfs(fakeFolder);
+        setSyncDirection(fakeFolder, SyncDirectionMode::DownloadOnly);
+
+        fakeFolder.remoteModifier().mkdir("A");
+        fakeFolder.remoteModifier().insert("A/a1");
+        QVERIFY(fakeFolder.syncOnce());
+        const auto remoteState = fakeFolder.currentRemoteState();
+
+        // Data that only exists locally has to survive in the moved folder
+        fakeFolder.localModifier().insert("A/local");
+        fakeFolder.localModifier().rename("A", "B");
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(fakeFolder.syncOnce());
+
+        auto localState = fakeFolder.currentLocalState();
+        QVERIFY(localState.find("A/a1" DVSUFFIX));
+        QVERIFY(!localState.find("B/a1" DVSUFFIX));
+        QVERIFY(localState.find("B/local"));
+        QCOMPARE(fakeFolder.currentRemoteState(), remoteState);
+    }
+
+    void testDownloadOnly_hydrateAndDehydrate()
+    {
+        FakeFolder fakeFolder{FileInfo{}};
+        setupVfs(fakeFolder);
+        setSyncDirection(fakeFolder, SyncDirectionMode::DownloadOnly);
+
+        fakeFolder.remoteModifier().insert("a1");
+        QVERIFY(fakeFolder.syncOnce());
+
+        triggerDownload(fakeFolder, "a1");
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(fakeFolder.currentLocalState().find("a1"));
+
+        markForDehydration(fakeFolder, "a1");
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(!fakeFolder.currentLocalState().find("a1"));
+        QVERIFY(fakeFolder.currentLocalState().find("a1" DVSUFFIX));
+    }
+
+    void testUploadOnly_conflictKeepsLocalVersion()
+    {
+        FakeFolder fakeFolder{FileInfo::A12_B12_C12_S12()};
+        setSyncDirection(fakeFolder, SyncDirectionMode::UploadOnly);
+
+        fakeFolder.localModifier().appendByte("A/a1");
+        fakeFolder.remoteModifier().appendByte("A/a1");
+        fakeFolder.remoteModifier().appendByte("A/a1");
+        const auto localState = fakeFolder.currentLocalState();
+        QVERIFY(fakeFolder.syncOnce());
+
+        // No conflict copy, no download
+        QCOMPARE(fakeFolder.currentLocalState(), localState);
+        QCOMPARE(fakeFolder.currentRemoteState(), localState);
     }
 };
 

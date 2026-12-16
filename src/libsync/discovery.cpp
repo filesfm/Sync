@@ -1226,6 +1226,13 @@ void ProcessDirectoryJob::processFileAnalyzeLocalInfo(
         if (item->_instruction == CSYNC_INSTRUCTION_CONFLICT && !item->isDirectory()) {
             recurse = false;
         }
+        // File on one side, folder on the other, left alone by processUploadOnlyConflict()
+        if (_discoveryData->_syncOptions._syncDirection == SyncDirectionMode::UploadOnly
+            && item->_instruction == CSYNC_INSTRUCTION_IGNORE
+            && localEntry.isValid() && serverEntry.isValid()
+            && localEntry.isDirectory != serverEntry.isDirectory) {
+            recurse = false;
+        }
         if (_queryLocal != NormalQuery && _queryServer != NormalQuery) {
             recurse = false;
         }
@@ -1336,6 +1343,19 @@ void ProcessDirectoryJob::processFileAnalyzeLocalInfo(
             qCInfo(lcDisco) << "Live photo video file deletion detected, redownloading" << item->_file;
             item->_direction = SyncFileItem::Down;
             item->_instruction = CSYNC_INSTRUCTION_SYNC;
+        } else if (!serverModified && restoresLocalRemovals() && !QFileInfo::exists(_discoveryData->_localDir + path._local)) {
+            // Forget the item and rediscover it: the next sync sees it as new on the
+            // server and recreates it according to its pin state.
+            // (The exists() check skips case-only renames on case-preserving file systems.)
+            qCInfo(lcDisco) << "Removed locally in a download-only folder, restoring" << dbEntry.path();
+            if (!_discoveryData->_statedb->deleteFileRecord(dbEntry.path(), true)) {
+                qCWarning(lcDisco) << "Failed to delete a file record from the local DB" << dbEntry.path();
+                dbError();
+                return;
+            }
+            _discoveryData->_statedb->schedulePathForRemoteDiscovery(dbEntry.path());
+            _discoveryData->_anotherSyncNeeded = true;
+            return;
         } else if (!serverModified) {
             // Removed locally: also remove on the server.
             if (!dbEntry._serverHasIgnoredFiles) {
@@ -1596,6 +1616,13 @@ void ProcessDirectoryJob::processFileAnalyzeLocalInfo(
             return false;
         }
 
+        if (restoresLocalRemovals() && !QFileInfo::exists(_discoveryData->_localDir + originalPath)) {
+            // The source gets restored, and a moved placeholder is wiped as it
+            // can't be hydrated from its new path.
+            qCInfo(lcDisco) << "Not a move, local moves are undone in a download-only folder" << originalPath;
+            return false;
+        }
+
         return true;
     };
     const auto isMove = moveCheck();
@@ -1632,7 +1659,11 @@ void ProcessDirectoryJob::processFileAnalyzeLocalInfo(
             }
             Q_ASSERT(item->_e2eEncryptionStatus != SyncFileItem::EncryptionStatus::NotEncrypted);
         }
-        if (isStaleVirtualDirectory && !isMove) {
+        if (isStaleVirtualDirectory && !isMove && restoresLocalRemovals()) {
+            // This may be a moved folder holding local data that exists nowhere else.
+            // Recurse into it, so that only the dehydrated placeholders are wiped.
+            item->_type = ItemTypeDirectory;
+        } else if (isStaleVirtualDirectory && !isMove) {
             // A virtual directory without a database record is a stale placeholder.
             // A newly created local directory is not a virtual directory, so it can
             // still follow the normal local-new path below.
@@ -1786,6 +1817,14 @@ void ProcessDirectoryJob::processFileConflict(const SyncFileItemPtr &item, Proce
         return;
     }
 
+    const auto isUploadOnlyConflict = _discoveryData->_syncOptions._syncDirection == SyncDirectionMode::UploadOnly
+        && !dbEntry.isVirtualFile() && !localEntry.isVirtualFile;
+
+    if (isUploadOnlyConflict && serverEntry.isDirectory != localEntry.isDirectory) {
+        processUploadOnlyConflict(item, path, localEntry, serverEntry, dbEntry);
+        return;
+    }
+
     // A conflict with a virtual should lead to virtual file download
     if (dbEntry.isVirtualFile() || localEntry.isVirtualFile) {
         item->_type = ItemTypeVirtualFileDownload;
@@ -1816,6 +1855,9 @@ void ProcessDirectoryJob::processFileConflict(const SyncFileItemPtr &item, Proce
                          << "localEntry.size:" << localEntry.size
                          << "serverEntry.modtime:" << serverEntry.modtime
                          << "localEntry.modtime:" << localEntry.modtime;
+        if (isConflict && isUploadOnlyConflict) {
+            processUploadOnlyConflict(item, path, localEntry, serverEntry, dbEntry);
+        }
         return;
     }
 
@@ -1872,9 +1914,54 @@ void ProcessDirectoryJob::processFileConflict(const SyncFileItemPtr &item, Proce
                          << "serverEntry.checksumHeader:" << serverEntry.checksumHeader;
     }
 
+    if (isUploadOnlyConflict) {
+        processUploadOnlyConflict(item, path, localEntry, serverEntry, dbEntry);
+        return;
+    }
+
     // Rely on content hash comparisons to optimize away non-conflicts inside the job
     item->_instruction = CSYNC_INSTRUCTION_CONFLICT;
     item->_direction = SyncFileItem::None;
+}
+
+void ProcessDirectoryJob::processUploadOnlyConflict(const SyncFileItemPtr &item, const PathTuple &path, const LocalInfo &localEntry, const RemoteInfo &serverEntry, const SyncJournalFileRecord &dbEntry)
+{
+    if (serverEntry.isDirectory != localEntry.isDirectory) {
+        // Uploading would mean deleting a whole folder on one of the sides.
+        item->_instruction = CSYNC_INSTRUCTION_IGNORE;
+        item->_direction = SyncFileItem::None;
+        item->_status = SyncFileItem::NormalError;
+        item->_errorString = tr("Not uploaded, because a file and a folder with the same name exist on this computer and on the server.");
+        _childIgnored = true;
+        return;
+    }
+
+    // Both sides may already be identical, typically after the database was lost.
+    // Avoid hashing everything in that case by trusting equal size and mtime.
+    if (serverEntry.size == localEntry.size && !serverEntry.checksumHeader.isEmpty()) {
+        const auto looksIdentical = !dbEntry.isValid() && serverEntry.modtime == localEntry.modtime;
+        if (looksIdentical
+            || (computeLocalChecksum(serverEntry.checksumHeader, _discoveryData->_localDir + path._local, item)
+                && item->_checksumHeader == serverEntry.checksumHeader)) {
+            item->_checksumHeader = serverEntry.checksumHeader;
+            item->_instruction = CSYNC_INSTRUCTION_UPDATE_METADATA;
+            item->_direction = SyncFileItem::Down;
+            return;
+        }
+    }
+
+    // The local version wins. item->_etag is the server's current one, so the upload
+    // still fails with a precondition error if the file changes again meanwhile.
+    qCInfo(lcDisco) << "Changed on both sides in an upload-only folder, uploading the local version of" << item->_file;
+    item->_instruction = CSYNC_INSTRUCTION_SYNC;
+    item->_direction = SyncFileItem::Up;
+    item->_type = ItemTypeFile;
+    item->_checksumHeader.clear();
+    item->_previousSize = serverEntry.size;
+    item->_previousModtime = serverEntry.modtime;
+    item->_size = localEntry.size;
+    item->_modtime = localEntry.modtime;
+    _childModified = true;
 }
 
 void ProcessDirectoryJob::processFileFinalize(
@@ -2107,6 +2194,14 @@ bool ProcessDirectoryJob::checkPermissions(const OCC::SyncFileItemPtr &item)
             return true;
         }
         if (!perms.hasPermission(RemotePermissions::CanWrite)) {
+            if (_discoveryData->_syncOptions._syncDirection == SyncDirectionMode::UploadOnly) {
+                // Restoring would download the server version
+                item->_instruction = CSYNC_INSTRUCTION_IGNORE;
+                item->_status = SyncFileItem::NormalError;
+                item->_errorString = tr("Not allowed to upload this file because it is read-only on the server");
+                qCWarning(lcDisco) << "checkForPermission: not uploading" << item->_file << item->_errorString;
+                return false;
+            }
             item->_instruction = CSYNC_INSTRUCTION_CONFLICT;
             item->_errorString = tr("Not allowed to upload this file because it is read-only on the server, restoring");
             item->_direction = SyncFileItem::Down;
@@ -2503,6 +2598,12 @@ void ProcessDirectoryJob::startAsyncLocalQuery()
 bool ProcessDirectoryJob::isVfsWithSuffix() const
 {
     return _discoveryData->_syncOptions._vfs->mode() == Vfs::WithSuffix;
+}
+
+bool ProcessDirectoryJob::restoresLocalRemovals() const
+{
+    const auto &options = _discoveryData->_syncOptions;
+    return options._syncDirection == SyncDirectionMode::DownloadOnly && options._vfs && options._vfs->mode() != Vfs::Off;
 }
 
 void ProcessDirectoryJob::computePinState(PinState parentState)

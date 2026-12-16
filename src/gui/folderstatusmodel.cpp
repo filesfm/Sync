@@ -275,7 +275,7 @@ QVariant FolderStatusModel::data(const QModelIndex &index, int role) const
     case FolderStatusDelegate::FolderAccountConnected:
         return accountConnected;
     case FolderStatusDelegate::FolderSyncDirectionRole:
-        return int(folder->syncDirection()) | (folder->virtualFilesEnabled() ? 0x100 : 0);
+        return static_cast<int>(folder->syncDirection());
     case Qt::ToolTipRole: {
         if (!progress.isNull()) {
             // e.g. 13 seconds left, 500 MB of 1 GB, file 3 of 6

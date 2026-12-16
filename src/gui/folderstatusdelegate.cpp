@@ -204,9 +204,7 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
 
     auto optionsButtonVisualRect = optionsButtonRect(option.rect, option.direction);
 
-    const auto syncDirectionRaw = index.data(FolderSyncDirectionRole).toInt();
-    const auto syncDirection = static_cast<SyncDirectionMode>(syncDirectionRaw & 0xff);
-    const auto syncDirectionDisabled = (syncDirectionRaw & 0x100) != 0;
+    const auto syncDirection = static_cast<SyncDirectionMode>(index.data(FolderSyncDirectionRole).toInt());
     const auto syncDirectionText = syncDirectionButtonText(syncDirection);
     const auto syncDirectionVisualRect = syncDirectionButtonRect(option.rect, option.direction, syncDirectionText);
 
@@ -363,9 +361,6 @@ void FolderStatusDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
         btnOpt.state = option.state;
         btnOpt.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
         btnOpt.state |= QStyle::State_Raised;
-        if (syncDirectionDisabled) {
-            btnOpt.state &= ~QStyle::State_Enabled;
-        }
         btnOpt.subControls = QStyle::SC_ToolButton | QStyle::SC_ToolButtonMenu;
         btnOpt.features = QStyleOptionToolButton::MenuButtonPopup;
         btnOpt.toolButtonStyle = Qt::ToolButtonTextOnly;

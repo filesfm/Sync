@@ -14,6 +14,7 @@
 
 #include "folderwizard.h"
 #include "folderman.h"
+#include "guiutility.h"
 #include "configfile.h"
 #include "theme.h"
 #include "networkjobs.h"
@@ -597,11 +598,9 @@ FolderWizardSelectiveSync::FolderWizardSelectiveSync(const AccountPtr &account)
 
     if (_virtualFilesCheckBox) {
         connect(_virtualFilesCheckBox, &QCheckBox::checkStateChanged, this, [this](int state) {
-            _syncDirectionCombo->setEnabled(state == Qt::Unchecked);
-            if (state != Qt::Unchecked) {
-                _syncDirectionCombo->setCurrentIndex(0);
-            }
+            Utility::updateSyncDirectionCombo(_syncDirectionCombo, state != Qt::Unchecked);
         });
+        Utility::updateSyncDirectionCombo(_syncDirectionCombo, _virtualFilesCheckBox->isChecked());
     }
 }
 
@@ -663,9 +662,7 @@ bool FolderWizardSelectiveSync::validatePage()
     }
     wizard()->setProperty("selectiveSyncBlackList", useVirtualFiles ? QVariant() : QVariant(_selectiveSync->createBlackList()));
     wizard()->setProperty("useVirtualFiles", QVariant(useVirtualFiles));
-    const auto syncDirection = useVirtualFiles ? SyncDirectionMode::Bidirectional
-                                                : static_cast<SyncDirectionMode>(_syncDirectionCombo->currentData().toInt());
-    wizard()->setProperty("syncDirectionMode", QVariant(static_cast<int>(syncDirection)));
+    wizard()->setProperty("syncDirectionMode", _syncDirectionCombo->currentData());
     return true;
 }
 

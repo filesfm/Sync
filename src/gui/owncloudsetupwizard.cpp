@@ -723,12 +723,9 @@ void OwncloudSetupWizard::slotAssistantFinished(int result)
 #ifndef BUILD_FILE_PROVIDER_MODULE
             if (_ocWizard->useVirtualFileSync()) {
                 folderDefinition.virtualFilesMode = bestAvailableVfsMode();
-            } else {
-                folderDefinition.syncDirection = _ocWizard->syncDirection();
             }
-#else
-            folderDefinition.syncDirection = _ocWizard->syncDirection();
 #endif
+            folderDefinition.syncDirection = _ocWizard->syncDirection();
 
 #ifdef Q_OS_WIN
             if (folderMan->navigationPaneHelper().showInExplorerNavigationPane()) {

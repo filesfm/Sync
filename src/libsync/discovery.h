@@ -217,6 +217,16 @@ private:
     /** Convenience to detect suffix-vfs modes */
     [[nodiscard]] bool isVfsWithSuffix() const;
 
+    /** Whether local deletes and moves are undone instead of being left diverged.
+     *
+     * True for download-only folders with virtual files: an item that is gone
+     * locally would otherwise be unreachable until it changes on the server.
+     */
+    [[nodiscard]] bool restoresLocalRemovals() const;
+
+    /** Resolves a local/server conflict in upload-only mode, without ever touching the local file. */
+    void processUploadOnlyConflict(const SyncFileItemPtr &item, const PathTuple &path, const LocalInfo &localEntry, const RemoteInfo &serverEntry, const SyncJournalFileRecord &dbEntry);
+
     /** Start a remote discovery network job
      *
      * It fills _serverNormalQueryEntries and sets _serverQueryDone when done.

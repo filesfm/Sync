@@ -15,6 +15,7 @@
 #include "guiutility.h"
 
 #include <QClipboard>
+#include <QComboBox>
 #include <QApplication>
 #include <QDesktopServices>
 #include <QHash>
@@ -22,9 +23,11 @@
 #include <QMessageBox>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QStandardItemModel>
 #include <QUrlQuery>
 
 #include "common/asserts.h"
+#include "syncfileitem.h"
 using namespace OCC;
 
 Q_LOGGING_CATEGORY(lcUtility, "nextcloud.gui.utility", QtInfoMsg)
@@ -158,6 +161,20 @@ QString Utility::vfsCurrentAvailabilityText(VfsItemAvailability availability)
 QString Utility::vfsPinActionText()
 {
     return QCoreApplication::translate("utility", "Make always available locally");
+}
+
+void Utility::updateSyncDirectionCombo(QComboBox *combo, bool useVirtualFiles)
+{
+    const auto uploadOnlyIndex = combo->findData(static_cast<int>(SyncDirectionMode::UploadOnly));
+    if (useVirtualFiles && combo->currentIndex() == uploadOnlyIndex) {
+        combo->setCurrentIndex(combo->findData(static_cast<int>(SyncDirectionMode::Bidirectional)));
+    }
+    if (const auto model = qobject_cast<QStandardItemModel *>(combo->model())) {
+        if (const auto uploadOnlyItem = model->item(uploadOnlyIndex)) {
+            uploadOnlyItem->setEnabled(!useVirtualFiles);
+            uploadOnlyItem->setToolTip(useVirtualFiles ? QCoreApplication::translate("utility", "Not available with virtual files.") : QString());
+        }
+    }
 }
 
 QString Utility::vfsFreeSpaceActionText()
