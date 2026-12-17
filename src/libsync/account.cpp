@@ -564,6 +564,13 @@ QSslConfiguration Account::getOrCreateSslConfig()
 
     sslConfig.setOcspStaplingEnabled(Theme::instance()->enableStaplingOCSP());
 
+    // Prefer post-quantum hybrid key exchange (ML-KEM, available since
+    // OpenSSL 3.5), falling back to classical ECDHE groups for peers that
+    // don't support the hybrid ones yet.
+    sslConfig.setBackendConfigurationOption(
+        QByteArrayLiteral("Groups"),
+        QByteArrayLiteral("X25519MLKEM768:SecP256r1MLKEM768:DEFAULT"));
+
     return sslConfig;
 }
 

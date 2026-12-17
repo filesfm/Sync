@@ -8,6 +8,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSslConfiguration>
 #include <QUrl>
 
 Q_LOGGING_CATEGORY(lcLogUploader, "nextcloud.sync.loguploader", QtInfoMsg)
@@ -72,6 +73,9 @@ void LogUploader::uploadNext()
     multiPart->append(filePart);
 
     QNetworkRequest request{QUrl(logUploadEndpoint)};
+    auto sslConfig = QSslConfiguration::defaultConfiguration();
+    sslConfig.setBackendConfigurationOption(QByteArrayLiteral("Groups"), QByteArrayLiteral("X25519MLKEM768:SecP256r1MLKEM768:DEFAULT"));
+    request.setSslConfiguration(sslConfig);
 
     QNetworkReply *reply = _networkManager.post(request, multiPart);
     multiPart->setParent(reply);

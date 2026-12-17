@@ -249,7 +249,11 @@ void OCUpdater::slotStartInstaller()
 
 void OCUpdater::checkForUpdate()
 {
-    QNetworkReply *reply = _accessManager->get(QNetworkRequest(_updateUrl));
+    QNetworkRequest request(_updateUrl);
+    auto sslConfig = QSslConfiguration::defaultConfiguration();
+    sslConfig.setBackendConfigurationOption(QByteArrayLiteral("Groups"), QByteArrayLiteral("X25519MLKEM768:SecP256r1MLKEM768:DEFAULT"));
+    request.setSslConfiguration(sslConfig);
+    QNetworkReply *reply = _accessManager->get(request);
     connect(_timeoutWatchdog, &QTimer::timeout, this, &OCUpdater::slotTimedOut);
     _timeoutWatchdog->start(30 * 1000);
     connect(reply, &QNetworkReply::finished, this, &OCUpdater::slotVersionInfoArrived);
@@ -392,6 +396,9 @@ void NSISUpdater::versionInfoArrived(const UpdateInfo &info)
                 } else {
                     auto request = QNetworkRequest(QUrl(url));
                     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+                    auto sslConfig = QSslConfiguration::defaultConfiguration();
+                    sslConfig.setBackendConfigurationOption(QByteArrayLiteral("Groups"), QByteArrayLiteral("X25519MLKEM768:SecP256r1MLKEM768:DEFAULT"));
+                    request.setSslConfiguration(sslConfig);
                     QNetworkReply *reply = qnam()->get(request);
                     connect(reply, &QIODevice::readyRead, this, &NSISUpdater::slotWriteFile);
                     connect(reply, &QNetworkReply::finished, this, &NSISUpdater::slotDownloadFinished);

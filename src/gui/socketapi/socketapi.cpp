@@ -890,6 +890,9 @@ void SocketApi::command_COPY_PRIVATE_LINK(const QString &localFile, SocketListen
     QUrl link = createLink(localFile, command);
 
     QNetworkRequest request(link);
+    auto sslConfig = QSslConfiguration::defaultConfiguration();
+    sslConfig.setBackendConfigurationOption(QByteArrayLiteral("Groups"), QByteArrayLiteral("X25519MLKEM768:SecP256r1MLKEM768:DEFAULT"));
+    request.setSslConfiguration(sslConfig);
     QNetworkAccessManager *manager = new QNetworkAccessManager(this);
 
     QNetworkReply *reply = manager->get(request);

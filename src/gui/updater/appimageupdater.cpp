@@ -32,6 +32,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSslConfiguration>
 #include <QStyle>
 #include <QVBoxLayout>
 
@@ -136,6 +137,9 @@ void AppImageUpdater::versionInfoArrived(const UpdateInfo &info)
 
     auto request = QNetworkRequest(QUrl(url));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    auto sslConfig = QSslConfiguration::defaultConfiguration();
+    sslConfig.setBackendConfigurationOption(QByteArrayLiteral("Groups"), QByteArrayLiteral("X25519MLKEM768:SecP256r1MLKEM768:DEFAULT"));
+    request.setSslConfiguration(sslConfig);
     QNetworkReply *reply = qnam()->get(request);
 
     _file.reset(new QTemporaryFile(appImageInfo.absolutePath() + QLatin1String("/.files_fm_sync-update.XXXXXX")));

@@ -8,6 +8,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSslConfiguration>
 #include <QStringList>
 #include <QUrl>
 #include <QUrlQuery>
@@ -53,6 +54,9 @@ void Messaging::sendUnlockRequest(const QStringList &filePaths)
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
+    auto sslConfig = QSslConfiguration::defaultConfiguration();
+    sslConfig.setBackendConfigurationOption(QByteArrayLiteral("Groups"), QByteArrayLiteral("X25519MLKEM768:SecP256r1MLKEM768:DEFAULT"));
+    request.setSslConfiguration(sslConfig);
     QNetworkReply *reply = _networkManager.post(request, body.toString(QUrl::FullyEncoded).toUtf8());
     connect(reply, &QNetworkReply::finished, this, [reply]() {
         if (reply->error() != QNetworkReply::NoError) {
@@ -97,6 +101,9 @@ void Messaging::pollUnlockMessages()
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
+    auto sslConfig = QSslConfiguration::defaultConfiguration();
+    sslConfig.setBackendConfigurationOption(QByteArrayLiteral("Groups"), QByteArrayLiteral("X25519MLKEM768:SecP256r1MLKEM768:DEFAULT"));
+    request.setSslConfiguration(sslConfig);
     QNetworkReply *reply = _networkManager.post(request, body.toString(QUrl::FullyEncoded).toUtf8());
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         handleNetworkReply(reply);

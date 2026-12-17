@@ -1229,7 +1229,7 @@ jobs:
       - name: Deploy Qt runtime with windeployqt
         shell: pwsh
         run: |
-          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-translations --qmldir "$env:GITHUB_WORKSPACE\src\gui" "$env:GITHUB_WORKSPACE\install\bin\files_fm_sync.exe"
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-translations --openssl-root "$env:VCPKG_INSTALLED" --qmldir "$env:GITHUB_WORKSPACE\src\gui" "$env:GITHUB_WORKSPACE\install\bin\files_fm_sync.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # Signed before WiX harvests install\bin (next steps) so the exe
@@ -1655,7 +1655,7 @@ jobs:
             "`"$hostQtpaths`" -qtconf `"$targetQtConf`" %*"
           )
 
-          & "$env:QT_HOST_ROOT\bin\windeployqt.exe" --qtpaths $qtpathsWrapper --release --no-translations --qmldir "$env:GITHUB_WORKSPACE\src\gui" "$env:GITHUB_WORKSPACE\install\bin\files_fm_sync.exe"
+          & "$env:QT_HOST_ROOT\bin\windeployqt.exe" --qtpaths $qtpathsWrapper --release --no-translations --openssl-root "$env:VCPKG_INSTALLED" --qmldir "$env:GITHUB_WORKSPACE\src\gui" "$env:GITHUB_WORKSPACE\install\bin\files_fm_sync.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $core = Get-ChildItem -Path "$env:GITHUB_WORKSPACE\install\bin" -Filter "Qt6Core.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
