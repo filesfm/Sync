@@ -283,8 +283,8 @@ jobs:
           APPDIR: ${{ runner.temp }}/AppDir
           VERSION: ${{ github.ref_name }}
         run: |
-          curl -sL -o "$HOME/.local/linuxdeploy-tools/appimagetool.AppImage" \
-            "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
+          curl -sSfL -o "$HOME/.local/linuxdeploy-tools/appimagetool.AppImage" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x "$HOME/.local/linuxdeploy-tools/appimagetool.AppImage"
 
           mkdir -p dist
