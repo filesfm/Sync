@@ -1815,7 +1815,7 @@ jobs:
           fetch-depth: 1
 
       - name: Build and bundle in FreeBSD VM
-        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         env:
           VERSION: ${{ github.ref_name }}
         with:
@@ -1882,7 +1882,7 @@ jobs:
       # once it has been checked. Pre-releases are not "latest", so
       # releases/latest keeps pointing at the previous full release.
       - name: Publish GitHub pre-release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
