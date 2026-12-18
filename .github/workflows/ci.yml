@@ -194,6 +194,23 @@ jobs:
             cmake --install "$RUNNER_TEMP/qtkeychain-build"
           fi
 
+      # Same as release.yml's Linux jobs: Ubuntu 24.04's packaged OpenSSL
+      # (3.0.x) doesn't support the post-quantum hybrid TLS key exchange
+      # the updater negotiates, so build 3.5.0 from source instead.
+      # --libdir=lib (release.yml's Rocky Linux 8 jobs don't need this --
+      # RHEL's lib64 convention is already on that distro's default search
+      # path) keeps OpenSSL out of /usr/local/lib64, which nothing on
+      # Ubuntu/Debian searches, so find_package(OpenSSL) would otherwise
+      # keep resolving to the old system libcrypto.
+      - name: Build and install OpenSSL
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          git clone --branch openssl-3.5.0 --depth 1 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl"
+          cd "$RUNNER_TEMP/openssl"
+          ./Configure linux-x86_64 --prefix=/usr/local --openssldir=/usr/local/ssl --libdir=lib shared
+          make -j"$(nproc)"
+          sudo make install_sw
+
       - name: Refresh dynamic linker cache
         if: matrix.os == 'ubuntu-24.04'
         run: sudo ldconfig
@@ -310,6 +327,22 @@ jobs:
           cmake --build "$RUNNER_TEMP/qtkeychain-build" --parallel "$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
           sudo cmake --install "$RUNNER_TEMP/qtkeychain-build"
 
+      # Same as release.yml's Linux jobs: Ubuntu 24.04's packaged OpenSSL
+      # (3.0.x) doesn't support the post-quantum hybrid TLS key exchange
+      # the updater negotiates, so build 3.5.0 from source instead.
+      # --libdir=lib (release.yml's Rocky Linux 8 jobs don't need this --
+      # RHEL's lib64 convention is already on that distro's default search
+      # path) keeps OpenSSL out of /usr/local/lib64, which nothing on
+      # Ubuntu/Debian searches, so find_package(OpenSSL) would otherwise
+      # keep resolving to the old system libcrypto.
+      - name: Build and install OpenSSL
+        run: |
+          git clone --branch openssl-3.5.0 --depth 1 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl"
+          cd "$RUNNER_TEMP/openssl"
+          ./Configure linux-x86_64 --prefix=/usr/local --openssldir=/usr/local/ssl --libdir=lib shared
+          make -j"$(nproc)"
+          sudo make install_sw
+
       - name: Refresh dynamic linker cache
         run: sudo ldconfig
 
@@ -416,6 +449,22 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=/usr/local
           cmake --build "$RUNNER_TEMP/qtkeychain-build" --parallel "$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
           sudo cmake --install "$RUNNER_TEMP/qtkeychain-build"
+
+      # Same as release.yml's Linux jobs: Ubuntu 24.04's packaged OpenSSL
+      # (3.0.x) doesn't support the post-quantum hybrid TLS key exchange
+      # the updater negotiates, so build 3.5.0 from source instead.
+      # --libdir=lib (release.yml's Rocky Linux 8 jobs don't need this --
+      # RHEL's lib64 convention is already on that distro's default search
+      # path) keeps OpenSSL out of /usr/local/lib64, which nothing on
+      # Ubuntu/Debian searches, so find_package(OpenSSL) would otherwise
+      # keep resolving to the old system libcrypto.
+      - name: Build and install OpenSSL
+        run: |
+          git clone --branch openssl-3.5.0 --depth 1 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl"
+          cd "$RUNNER_TEMP/openssl"
+          ./Configure linux-x86_64 --prefix=/usr/local --openssldir=/usr/local/ssl --libdir=lib shared
+          make -j"$(nproc)"
+          sudo make install_sw
 
       - name: Refresh dynamic linker cache
         run: sudo ldconfig
