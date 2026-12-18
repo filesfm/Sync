@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ * A replacement for WixUI_FeatureTree's stock MaintenanceTypeDlg, adding a fourth
+ * option, "Full Remove", next to Change/Repair/Remove. A WiX-linked .wxs cannot reuse
+ * the Id of a dialog already defined inside the WixUIExtension wixlib (light.exe
+ * rejects it as a duplicate symbol), so this dialog uses its own Id, FullRemoveTypeDlg,
+ * and Nextcloud.wxs overrides MaintenanceWelcomeDlg's Next button to land here instead
+ * of the stock dialog. Full Remove follows exactly the same path as stock Remove (same
+ * WixUI_InstallMode="Remove", same REMOVE=ALL handling in VerifyReadyDlg) and
+ * additionally sets FULLREMOVE=1, which Nextcloud.wxs uses to run one extra custom
+ * action that deletes the app's own settings/logs (real user data, e.g. account/sync
+ * setup) and its autostart entry (a user setting). Every uninstall, Full Remove or not,
+ * already removes the %LOCALAPPDATA% cache on its own, since that's disposable data
+ * rather than a setting. The three original options are otherwise unchanged in
+ * behavior; only the icon-button layout is
+ * replaced with plain buttons to make room for the fourth option within the dialog's
+ * fixed 370x270 size.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+    <Fragment>
+        <UI>
+            <Dialog Id="FullRemoveTypeDlg" Width="370" Height="270" Title="!(loc.MaintenanceTypeDlg_Title)">
+                <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.MaintenanceTypeDlgBannerBitmap)" />
+                <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+                <Control Id="Title" Type="Text" X="15" Y="6" Width="340" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.MaintenanceTypeDlgTitle)" />
+                <Control Id="Description" Type="Text" X="25" Y="23" Width="340" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.MaintenanceTypeDlgDescription)" />
+
+                <Control Id="ChangeButton" Type="PushButton" X="20" Y="54" Width="70" Height="20" Text="!(loc.MaintenanceTypeDlgChangeButton)">
+                    <Publish Event="NewDialog" Value="CustomizeDlg" Order="1">1</Publish>
+                    <Publish Property="WixUI_InstallMode" Value="Change" Order="2">1</Publish>
+                </Control>
+                <Control Id="ChangeText" Type="Text" X="95" Y="54" Width="255" Height="30" NoPrefix="yes" Text="!(loc.MaintenanceTypeDlgChangeText)" />
+
+                <Control Id="RepairButton" Type="PushButton" X="20" Y="97" Width="70" Height="20" Text="!(loc.MaintenanceTypeDlgRepairButton)">
+                    <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="1">1</Publish>
+                    <Publish Property="WixUI_InstallMode" Value="Repair" Order="2">1</Publish>
+                </Control>
+                <Control Id="RepairText" Type="Text" X="95" Y="97" Width="255" Height="30" NoPrefix="yes" Text="!(loc.MaintenanceTypeDlgRepairText)" />
+
+                <Control Id="RemoveButton" Type="PushButton" X="20" Y="140" Width="70" Height="20" Text="!(loc.MaintenanceTypeDlgRemoveButton)">
+                    <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="1">1</Publish>
+                    <Publish Property="WixUI_InstallMode" Value="Remove" Order="2">1</Publish>
+                </Control>
+                <Control Id="RemoveText" Type="Text" X="95" Y="140" Width="255" Height="30" NoPrefix="yes" Text="Removes [ProductName] from this computer, including its cache. Your settings, autostart entry and synced files are kept." />
+
+                <Control Id="FullRemoveButton" Type="PushButton" X="20" Y="183" Width="70" Height="20" Text="Full Remove">
+                    <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="1">1</Publish>
+                    <Publish Property="WixUI_InstallMode" Value="Remove" Order="2">1</Publish>
+                    <Publish Property="FULLREMOVE" Value="1" Order="3">1</Publish>
+                </Control>
+                <Control Id="FullRemoveText" Type="Text" X="95" Y="183" Width="255" Height="30" NoPrefix="yes" Text="Removes [ProductName] from this computer, and also deletes its settings, logs and autostart entry. Your synced files are kept." />
+
+                <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+                <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+                    <Publish Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+                </Control>
+                <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Disabled="yes" Text="!(loc.WixUINext)" />
+                <Control Id="Cancel" Type="PushButton" Cancel="yes" X="304" Y="243" Width="56" Height="17" Text="!(loc.WixUICancel)">
+                    <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+                </Control>
+            </Dialog>
+        </UI>
+    </Fragment>
+</Wix>

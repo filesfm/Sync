@@ -87,6 +87,36 @@ HRESULT NCMSIHELPER_API DoExecNsisUninstaller(int argc, LPWSTR *argv);
 HRESULT NCMSIHELPER_API DoRemoveNavigationPaneEntries(int argc, LPWSTR *argv);
 
 /**
+ * Deletes the %LOCALAPPDATA% cache folder. Run on every real uninstall (not on a
+ * major-upgrade reinstall), regardless of "Full Remove" -- it holds nothing but
+ * disposable data, so it's always safe to remove.
+ *
+ * argc MUST be 1.
+ *
+ * argv[0] is APPLICATION_NAME, e.g. "Nextcloud"
+ *
+ * @param argc  The count of valid arguments in argv.
+ * @param argv  An array of string arguments for the function.
+ * @return Returns an HRESULT indicating success or failure.
+ */
+HRESULT NCMSIHELPER_API DoRemoveCache(int argc, LPWSTR *argv);
+
+/**
+ * Deletes the app's own settings folder (%APPDATA%, config/logs/sync journal) and the
+ * autostart ("Run") entry. Both are user settings/preferences, so unlike DoRemoveCache,
+ * this only runs for the installer's "Full Remove" action, never on a plain uninstall.
+ *
+ * argc MUST be 1.
+ *
+ * argv[0] is APPLICATION_NAME, e.g. "Nextcloud"
+ *
+ * @param argc  The count of valid arguments in argv.
+ * @param argv  An array of string arguments for the function.
+ * @return Returns an HRESULT indicating success or failure.
+ */
+HRESULT NCMSIHELPER_API DoRemoveAppDataAndSettings(int argc, LPWSTR *argv);
+
+/**
  *  Standardized function prototype for NCMsiHelper.
  *
  *  Functions in NCMsiHelper can be called through the MSI Custom

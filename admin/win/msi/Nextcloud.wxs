@@ -72,6 +72,8 @@
     <!-- Helper DLL Custom Actions -->
     <SetProperty Id="ExecNsisUninstaller" Value="&quot;$(var.AppShortName)&quot; &quot;[NSIS_UNINSTALLEXE]&quot;" Before="ExecNsisUninstaller" Sequence="execute" />
     <SetProperty Id="RemoveNavigationPaneEntries" Value="&quot;$(var.AppName)&quot;" Before="RemoveNavigationPaneEntries" Sequence="execute" />
+    <SetProperty Id="RemoveCache" Value="&quot;$(var.AppName)&quot;" Before="RemoveCache" Sequence="execute" />
+    <SetProperty Id="RemoveAppDataAndSettings" Value="&quot;$(var.AppName)&quot;" Before="RemoveAppDataAndSettings" Sequence="execute" />
 
     <!-- Ensure ACLs -->
     <Binary Id="EnsureACL" SourceFile="EnsureACL.js" />
@@ -90,6 +92,14 @@
 
         <!-- Uninstall: Cleanup the Registry -->
         <Custom Action="RegistryCleanupCustomAction" After="RemoveFiles">(NOT UPGRADINGPRODUCTCODE) AND (REMOVE="ALL")</Custom>
+
+        <!-- Uninstall (always, Full Remove or not): delete the %LOCALAPPDATA% cache;
+             it's disposable data, never a user setting, so it's always safe to remove -->
+        <Custom Action="RemoveCache" After="RemoveNavigationPaneEntries">(NOT UPGRADINGPRODUCTCODE) AND (REMOVE="ALL")</Custom>
+
+        <!-- Uninstall (Full Remove only): delete the app's own settings, logs (real user
+             data) and autostart entry (a user setting) -->
+        <Custom Action="RemoveAppDataAndSettings" After="RemoveCache">(NOT UPGRADINGPRODUCTCODE) AND (REMOVE="ALL") AND (FULLREMOVE=1)</Custom>
 
         <!-- Scheduled Task for Run as Admin at logon -->
         <!-- <Custom Action="CreateScheduledTaskId" After="CostFinalize"></Custom>
@@ -138,6 +148,10 @@
         <!-- Skip the page on the way back too -->
         <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3">1</Publish>
 
+        <!-- Land on our own FullRemoveTypeDlg (MaintenanceTypeDlg.wxs) instead of the
+             stock MaintenanceTypeDlg, which it can't reuse the Id of -->
+        <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="FullRemoveTypeDlg" Order="3">1</Publish>
+
         <!-- https://wixtoolset.org/documentation/manual/v3/howtos/ui_and_localization/run_program_after_install.html -->        
         <Publish Dialog="ExitDialog" 
             Control="Finish" 
@@ -147,6 +161,8 @@
         <ProgressText Action="ExecNsisUninstaller">Removing previous installation</ProgressText>
         <ProgressText Action="KillProcess">Trying to terminate application process of previous installation</ProgressText>
         <ProgressText Action="RemoveNavigationPaneEntries">Removing sync folders from Explorer's Navigation Pane</ProgressText>
+        <ProgressText Action="RemoveCache">Removing cache</ProgressText>
+        <ProgressText Action="RemoveAppDataAndSettings">Removing settings, logs and autostart entry</ProgressText>
     </UI>
 
     <!-- "Launch" checkbox -->
