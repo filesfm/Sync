@@ -259,7 +259,7 @@ QVariant FolderStatusModel::data(const QModelIndex &index, int role) const
         return errors;
     }
     case FolderStatusDelegate::FolderInfoMsg:
-        return folder->virtualFilesEnabled() && folder->vfs().mode() != Vfs::Mode::WindowsCfApi
+        return folder->virtualFilesEnabled()
             ? QStringList(tr("Virtual file support is enabled."))
             : QStringList();
     case FolderStatusDelegate::SyncRunning:
