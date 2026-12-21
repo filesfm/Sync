@@ -3,7 +3,6 @@ extends: default
 ignore:
   - build/
   - .claude/
-  - .drone.yml
   - .github/ISSUE_TEMPLATE/
 
 rules:
