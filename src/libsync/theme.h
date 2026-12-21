@@ -327,11 +327,6 @@ public:
      */
     [[nodiscard]] QString defaultClientFolder() const;
 
-    /**
-     * Override to encforce a particular locale, i.e. "de" or "pt_BR"
-     */
-    [[nodiscard]] QString enforcedLocale() const { return QString(); }
-
 #ifndef TOKEN_AUTH_ONLY
     /**
      * Override to use a string or a custom image name.

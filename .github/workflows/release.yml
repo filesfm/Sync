@@ -267,10 +267,6 @@ jobs:
                 "$APPDIR"/usr/lib/libQt6QuickControls2Universal*.so* \
                 "$APPDIR"/usr/lib/libQt6QuickControls2Imagine*.so*
 
-          # The app only supports English (see translations/) and its UI
-          # strings are English in source, so no .qm catalog is needed at
-          # all -- Application::setupTranslations() falls back cleanly when
-          # none loads. Drop them all rather than just the non-English ones.
           find "$APPDIR/usr/translations" -name '*.qm' -delete
 
           # The Qt/toolchain libraries above ship pre-stripped; only our own
@@ -626,10 +622,6 @@ jobs:
                 "$APPDIR"/usr/lib/libQt6QuickControls2Universal*.so* \
                 "$APPDIR"/usr/lib/libQt6QuickControls2Imagine*.so*
 
-          # The app only supports English (see translations/) and its UI
-          # strings are English in source, so no .qm catalog is needed at
-          # all -- Application::setupTranslations() falls back cleanly when
-          # none loads. Drop them all rather than just the non-English ones.
           find "$APPDIR/usr/translations" -name '*.qm' -delete
 
           # The Qt/toolchain libraries above ship pre-stripped; only our own

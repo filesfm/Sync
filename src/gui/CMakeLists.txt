@@ -367,11 +367,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
    add_definitions(-DKDSINGLEAPPLICATION_STATIC_BUILD)
 endif()
 
-find_package(Qt${QT_VERSION_MAJOR} ${REQUIRED_QT_VERSION} COMPONENTS LinguistTools)
-if(Qt${QT_MAJOR_VERSION}LinguistTools_FOUND)
-    qt_add_translation(client_I18N ${TRANSLATIONS})
-endif()
-
 IF( WIN32 )
     configure_file(
       ${CMAKE_CURRENT_SOURCE_DIR}/version.rc.in
@@ -387,7 +382,6 @@ set( final_src
     ${client_SRCS}
     ${client_UI_SRCS}
     ${guiMoc}
-    ${client_I18N}
     ${3rdparty_SRC}
     ${3rdparty_MOC}
     $<TARGET_OBJECTS:filesfm>
@@ -604,12 +598,10 @@ if(NOT BUILD_OWNCLOUD_OSX_BUNDLE)
             string(REPLACE "-${APPLICATION_ICON_NAME}-icon.png" "" _res ${_res})
             install(FILES ${_file} RENAME ${APPLICATION_ICON_NAME}.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${_res}x${_res}/apps)
         endforeach(_file)
-        install(FILES ${client_I18N} DESTINATION ${CMAKE_INSTALL_DATADIR}/${APPLICATION_EXECUTABLE}/i18n)
     else()
         file(GLOB_RECURSE VISUAL_ELEMENTS "${theme_dir}/colored/*-${APPLICATION_ICON_NAME}-w10startmenu*")
         install(FILES ${VISUAL_ELEMENTS} DESTINATION bin/visualelements)
         install(FILES "${theme_dir}/${APPLICATION_EXECUTABLE}.VisualElementsManifest.xml" DESTINATION bin)
-        install(FILES ${client_I18N} DESTINATION i18n)
     endif()
 
     # we may not add MACOSX_BUNDLE here, if not building one
@@ -632,21 +624,6 @@ else()
         OUTPUT_NAME "${APPLICATION_EXECUTABLE}")
     endif()
 
-    set (QM_DIR ${OWNCLOUD_OSX_BUNDLE}/Contents/Resources/Translations)
-    install(FILES ${client_I18N} DESTINATION ${QM_DIR})
-    get_target_property(_qmake Qt::qmake LOCATION)
-    execute_process(COMMAND ${_qmake} -query QT_INSTALL_TRANSLATIONS
-        OUTPUT_VARIABLE QT_TRANSLATIONS_DIR
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
-    # The app ships no translations of its own besides English (see
-    # translations/), so only English Qt/QtKeychain catalogs are useful here.
-    file(GLOB qt_I18N ${QT_TRANSLATIONS_DIR}/qt_en.qm ${QT_TRANSLATIONS_DIR}/qt_en_??.qm)
-    install(FILES ${qt_I18N} DESTINATION ${QM_DIR})
-    file(GLOB qtbase_I18N ${QT_TRANSLATIONS_DIR}/qtbase_en.qm ${QT_TRANSLATIONS_DIR}/qtbase_en_??.qm)
-    install(FILES ${qtbase_I18N} DESTINATION ${QM_DIR})
-    file(GLOB qtkeychain_I18N ${QT_TRANSLATIONS_DIR}/qtkeychain_en*.qm)
-    install(FILES ${qtkeychain_I18N} DESTINATION ${QM_DIR})
 endif()
 
 IF(BUILD_UPDATER)

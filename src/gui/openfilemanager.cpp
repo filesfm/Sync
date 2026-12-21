@@ -169,10 +169,7 @@ void showInFileManager(const QString &localPath)
 
         static QString name;
         if (name.isEmpty()) {
-            name = desktopFile.value(QString::fromLatin1("Desktop Entry/Name[%1]").arg(qApp->property("ui_lang").toString())).toString();
-            if (name.isEmpty()) {
-                name = desktopFile.value(QString::fromLatin1("Desktop Entry/Name")).toString();
-            }
+            name = desktopFile.value(QString::fromLatin1("Desktop Entry/Name")).toString();
         }
 
         std::replace(args.begin(), args.end(), QString::fromLatin1("%c"), name);
