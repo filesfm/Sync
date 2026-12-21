@@ -812,6 +812,53 @@ jobs:
           # /Applications on this runner. Skipped rather than run for no
           # effect.
 
+      # macdeployqt (run as a POST_BUILD of the GUI target only) rewrites the
+      # GUI binary's library references to @loader_path/../Frameworks, but
+      # nextcloudcmd (files_fm_synccmd) is never rewritten: it still has the
+      # CI build-tree RPATHs and absolute /opt/homebrew and /Users/runner
+      # dependency paths, so it fails to launch on user machines with
+      # "Library not loaded". Point it at the bundle's Frameworks directory
+      # and rewrite its non-system dependencies to match. Signing below
+      # re-signs the whole bundle, so the edited binary is covered.
+      - name: Fix CLI library paths in app bundle
+        run: |
+          set -euo pipefail
+          APP="$INSTALL_PREFIX/Files.fm Sync 2027.app"
+          CMD="$APP/Contents/MacOS/files_fm_synccmd"
+          FW="$APP/Contents/Frameworks"
+          test -x "$CMD"
+
+          otool -l "$CMD" \
+            | awk '/cmd LC_RPATH/{f=1; next} f && / path /{sub(/^ *path /, ""); sub(/ \(offset [0-9]+\)$/, ""); print; f=0}' \
+            | while IFS= read -r rp; do
+                install_name_tool -delete_rpath "$rp" "$CMD"
+              done
+          install_name_tool -add_rpath "@executable_path/../Frameworks" "$CMD"
+
+          otool -L "$CMD" | tail -n +2 \
+            | sed -E 's/^[[:space:]]+//; s/ \(compatibility version .*$//' \
+            | grep -v -e '^/System/' -e '^/usr/lib/' \
+            | while IFS= read -r dep; do
+                case "$dep" in
+                  @rpath/*) rel="${dep#@rpath/}" ;;
+                  @executable_path/../Frameworks/*) rel="${dep#@executable_path/../Frameworks/}" ;;
+                  @*) continue ;;
+                  *.framework/*) rel="$(sed -E 's|^.*/([^/]+\.framework/)|\1|' <<<"$dep")" ;;
+                  *) rel="$(basename "$dep")" ;;
+                esac
+                test -e "$FW/$rel" || { echo "missing bundled library: $rel (from $dep)"; exit 1; }
+                case "$dep" in
+                  @*) ;;
+                  *) install_name_tool -change "$dep" "@executable_path/../Frameworks/$rel" "$CMD" ;;
+                esac
+              done
+
+          # Fails the job if anything still points outside the bundle.
+          if otool -L "$CMD" | grep -E '^\s+(/opt/|/Users/|/usr/local/)'; then
+            echo "CLI still references non-bundled libraries"; exit 1
+          fi
+          otool -L "$CMD"
+
       - name: Sign app bundle
         run: |
           ./admin/osx/sign_app.sh "$INSTALL_PREFIX/Files.fm Sync 2027.app" \
