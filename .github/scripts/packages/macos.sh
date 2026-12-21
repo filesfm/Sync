@@ -46,3 +46,8 @@ app_path() {
   exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Contents/Info.plist")
   echo "$APP_PATH/Contents/MacOS/$exe"
 }
+
+# The CLI client is installed next to the GUI one inside the same bundle.
+cmd_path() {
+  echo "$APP_PATH/Contents/MacOS/files_fm_synccmd"
+}

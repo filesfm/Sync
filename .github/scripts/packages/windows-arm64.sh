@@ -62,3 +62,9 @@ app_path() {
   # shellcheck disable=SC2154 # PROGRAMFILES is set by the Windows runner
   echo "$(cygpath -u "$PROGRAMFILES")/Files.fm Sync 2027/files_fm_sync.exe"
 }
+
+# The CLI client is installed next to the GUI one by the same .msi.
+cmd_path() {
+  # shellcheck disable=SC2154 # PROGRAMFILES is set by the Windows runner
+  echo "$(cygpath -u "$PROGRAMFILES")/Files.fm Sync 2027/files_fm_synccmd.exe"
+}

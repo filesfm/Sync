@@ -60,3 +60,8 @@ is_installed() {
 app_path() {
   echo "$INSTALL_DIR/$(bundle_name "$(installed_version)")/files_fm_sync"
 }
+
+# admin/freebsd/make-bundle.sh ships the CLI client next to the GUI one.
+cmd_path() {
+  echo "$INSTALL_DIR/$(bundle_name "$(installed_version)")/files_fm_synccmd"
+}

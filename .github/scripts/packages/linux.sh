@@ -53,3 +53,10 @@ is_installed() {
 app_path() {
   echo "$PWD/files_fm_sync-$(installed_version).AppImage"
 }
+
+# admin/linux/appimage-launcher forwards any non-empty argv straight to the
+# bundled files_fm_synccmd, so invoking the AppImage itself with CLI flags
+# is equivalent to invoking the CLI binary directly.
+cmd_path() {
+  app_path
+}

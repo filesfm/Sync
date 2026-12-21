@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Runs the README install lifecycle for one package row:
-#   install latest -> run 20 s -> remove -> install pre-last -> run 20 s
-#   -> update -> run 20 s -> remove.
+#   install latest -> run 20 s -> CLI smoke test -> remove -> install pre-last
+#   -> run 20 s -> CLI smoke test -> update -> run 20 s -> CLI smoke test
+#   -> remove.
+# The CLI smoke test is skipped for a package whose packages/<key>.sh does
+# not define cmd_path.
 # Usage: smoke-package.sh <key>
 # Env from package_versions.py: LATEST, PRELAST, DISCOVERY_ERROR.
 # Writes ${RUNNER_TEMP}/status/<key>.json with passing, failing or skipped.
@@ -60,6 +63,14 @@ run_app() {
   bash "$here/run-for-20s.sh" "$(app_path)"
 }
 
+run_cmd() {
+  if ! declare -f cmd_path >/dev/null; then
+    return
+  fi
+  step "CLI client smoke test"
+  bash "$here/smoke-cmd.sh" "$(cmd_path)"
+}
+
 if [ -n "${DISCOVERY_ERROR:-}" ]; then
   fail "version discovery failed: $DISCOVERY_ERROR"
 fi
@@ -80,6 +91,7 @@ step "install latest $LATEST"
 install_latest
 expect_version "$LATEST"
 run_app
+run_cmd
 
 # Packages whose channel exposes version history (install_prelast is defined)
 # also get the pre-last-install -> update cycle. A channel with no history API
@@ -101,11 +113,13 @@ if declare -f install_prelast >/dev/null; then
   install_prelast
   expect_version "$PRELAST"
   run_app
+  run_cmd
 
   step "update to $LATEST"
   update
   expect_version "$LATEST"
   run_app
+  run_cmd
 fi
 
 step "remove"
