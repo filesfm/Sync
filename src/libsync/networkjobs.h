@@ -376,35 +376,6 @@ private:
 };
 
 /**
- * @brief The CheckRedirectCostFreeUrlJob class
- * @ingroup libsync
- */
-class OWNCLOUDSYNC_EXPORT CheckRedirectCostFreeUrlJob : public AbstractNetworkJob
-{
-    Q_OBJECT
-public:
-    explicit CheckRedirectCostFreeUrlJob(const AccountPtr &account, QObject *parent = nullptr);
-    void start() override;
-
-Q_SIGNALS:
-    /**
-    * a check is finished
-    * \a statusCode cost-free URL GET HTTP response code
-    */
-    void jobFinished(int statusCode);
-    /** A timeout occurred.
-     *
-     * \a url The specific url where the timeout happened.
-     */
-    void timeout(const QUrl &url);
-
-private:
-    bool finished() override;
-    void onTimedOut() override;
-};
-
-
-/**
  * @brief The RequestEtagJob class
  */
 class OWNCLOUDSYNC_EXPORT RequestEtagJob : public AbstractNetworkJob

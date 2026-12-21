@@ -721,27 +721,6 @@ void Account::slotHandleSslErrors(QNetworkReply *reply, QList<QSslError> errors)
 
 void Account::slotCredentialsFetched()
 {
-    if (_davUser.isEmpty()) {
-        qCDebug(lcAccount) << "User id not set. Fetch it.";
-        const auto fetchUserNameJob = new JsonApiJob(sharedFromThis(), QStringLiteral("/ocs/v1.php/cloud/user"));
-        connect(fetchUserNameJob, &JsonApiJob::jsonReceived, this, [this, fetchUserNameJob](const QJsonDocument &json, int statusCode) {
-            fetchUserNameJob->deleteLater();
-            if (statusCode != 100) {
-                qCWarning(lcAccount) << "Could not fetch user id. Login will probably not work.";
-                Q_EMIT credentialsFetched(_credentials.data());
-                return;
-            }
-
-            const auto objData = json.object().value("ocs").toObject().value("data").toObject();
-            const auto userId = objData.value("id").toString("");
-            setDavUser(userId);
-            Q_EMIT credentialsFetched(_credentials.data());
-        });
-        fetchUserNameJob->start();
-        return;
-    }
-
-    qCDebug(lcAccount) << "User id already fetched.";
     Q_EMIT credentialsFetched(_credentials.data());
 }
 

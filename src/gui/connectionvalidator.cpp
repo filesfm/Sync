@@ -65,7 +65,7 @@ void ConnectionValidator::checkServerAndAuth()
         // We want to reset the QNAM proxy so that the global proxy settings are used (via ClientProxy settings)
         _account->networkAccessManager()->setProxy(QNetworkProxy(QNetworkProxy::DefaultProxy));
         // use a queued invocation so we're as asynchronous as with the other code path
-        QMetaObject::invokeMethod(this, "slotCheckRedirectCostFreeUrl", Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, "slotCheckServerAndAuth", Qt::QueuedConnection);
     }
 }
 
@@ -83,20 +83,10 @@ void ConnectionValidator::systemProxyLookupDone(const QNetworkProxy &proxy)
     }
     _account->networkAccessManager()->setProxy(proxy);
 
-    slotCheckRedirectCostFreeUrl();
+    slotCheckServerAndAuth();
 }
 
 // The actual check
-
-void ConnectionValidator::slotCheckRedirectCostFreeUrl()
-{
-    const auto checkJob = new CheckRedirectCostFreeUrlJob(_account, this);
-    checkJob->setTimeout(timeoutToUseMsec);
-    checkJob->setIgnoreCredentialFailure(true);
-    connect(checkJob, &CheckRedirectCostFreeUrlJob::timeout, this, &ConnectionValidator::slotJobTimeout);
-    connect(checkJob, &CheckRedirectCostFreeUrlJob::jobFinished, this, &ConnectionValidator::slotCheckRedirectCostFreeUrlFinished);
-    checkJob->start();
-}
 
 void ConnectionValidator::slotCheckServerAndAuth()
 {
@@ -107,15 +97,6 @@ void ConnectionValidator::slotCheckServerAndAuth()
     connect(checkJob, &CheckServerJob::instanceNotFound, this, &ConnectionValidator::slotNoStatusFound);
     connect(checkJob, &CheckServerJob::timeout, this, &ConnectionValidator::slotJobTimeout);
     checkJob->start();
-}
-
-void ConnectionValidator::slotCheckRedirectCostFreeUrlFinished(int statusCode)
-{
-    if (statusCode >= 301 && statusCode <= 307) {
-        reportResult(StatusRedirect);
-        return;
-    }
-    slotCheckServerAndAuth();
 }
 
 void ConnectionValidator::slotStatusFound(const QUrl &url, const QJsonObject &info)

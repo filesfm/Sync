@@ -24,7 +24,6 @@
 
 namespace OCC {
 class AccountState;
-class JsonApiJob;
 class GetStorageDataJob;
 
 /**
@@ -49,21 +48,6 @@ class GetStorageDataJob;
  *  - fetchAvatarImage: set to false if you don't want to fetch the avatar image
  *
  * @ingroup gui
- *
- * Here follows the state machine
-
- \code{.unparsed}
- *---> slotFetchInfo
-         JsonApiJob (ocs/v1.php/cloud/user)
-         |
-         +-> slotUpdateLastInfo
-               AvatarJob (if _fetchAvatarImage is true)
-               |
-               +-> slotAvatarImage -->
-   +-----------------------------------+
-   |
-   +-> Client Side Encryption Checks --+ --reportResult()
-     \endcode
   */
 class UserInfo : public QObject
 {
@@ -85,9 +69,7 @@ public Q_SLOTS:
     void slotFetchInfo();
 
 private Q_SLOTS:
-    void slotUpdateLastInfo(const QJsonDocument &json);
     void slotAccountStateChanged();
-    void slotRequestFailed();
     void slotAvatarImage(const QImage &img);
     void slotStorageDataReceived(qint64 usedBytes, qint64 quotaBytes);
     void slotStorageDataError(const QString &errorString);
@@ -108,7 +90,6 @@ private:
     QTimer _jobRestartTimer;
     QDateTime _lastInfoReceived; // the time at which the user info and quota was received last
     bool _active = false; // if we should check at regular interval (when the UI is visible)
-    QPointer<JsonApiJob> _job; // the currently running job
     QPointer<GetStorageDataJob> _storageDataJob; // the currently running storage data job
 };
 

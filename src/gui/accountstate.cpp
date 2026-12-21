@@ -89,9 +89,6 @@ AccountState::AccountState(const AccountPtr &account)
     _checkConnectionTimer.setInterval(ConnectionValidator::DefaultCallingIntervalMsec);
     _checkConnectionTimer.start();
 
-    connect(&_checkServerAvailibilityTimer, &QTimer::timeout, this, &AccountState::slotCheckServerAvailibility);
-    _checkServerAvailibilityTimer.setInterval(ConnectionValidator::DefaultCallingIntervalMsec);
-    _checkServerAvailibilityTimer.start();
 
     QTimer::singleShot(0, this, &AccountState::slotCheckConnection);
 }
@@ -132,7 +129,7 @@ void AccountState::setState(State state)
             // If we stop being voluntarily signed-out, try to connect and
             // auth right now!
             checkConnectivity();
-        } else if (_state == ServiceUnavailable || _state == RedirectDetected) {
+        } else if (_state == ServiceUnavailable) {
             // Check if we are actually down for maintenance/in a redirect state (captive portal?).
             // To do this we must clear the connection validator that just
             // produced the 503/302. It's finished anyway and will delete itself.
@@ -164,8 +161,6 @@ QString AccountState::stateString(State state)
         return tr("Service unavailable");
     case MaintenanceMode:
         return tr("Maintenance mode");
-    case RedirectDetected:
-        return tr("Redirect detected");
     case NetworkError:
         return tr("Network error");
     case ConfigurationError:
@@ -360,8 +355,7 @@ void AccountState::slotConnectionValidatorResult(ConnectionValidator::Status sta
     // Come online gradually from 503, captive portal(redirection) or maintenance mode
     if (status == ConnectionValidator::Connected
         && (_connectionStatus == ConnectionValidator::ServiceUnavailable
-            || _connectionStatus == ConnectionValidator::MaintenanceMode
-              || _connectionStatus == ConnectionValidator::StatusRedirect)) {
+            || _connectionStatus == ConnectionValidator::MaintenanceMode)) {
         if (!_timeSinceMaintenanceOver.isValid()) {
             qCInfo(lcAccountState) << "AccountState reconnection: delaying for"
                                    << _maintenanceToConnectedDelay << "ms";
@@ -423,10 +417,6 @@ void AccountState::slotConnectionValidatorResult(ConnectionValidator::Status sta
     case ConnectionValidator::MaintenanceMode:
         _timeSinceMaintenanceOver.invalidate();
         setState(MaintenanceMode);
-        break;
-    case ConnectionValidator::StatusRedirect:
-        _timeSinceMaintenanceOver.invalidate();
-        setState(RedirectDetected);
         break;
     case ConnectionValidator::Timeout:
         setState(NetworkError);
@@ -540,28 +530,6 @@ void AccountState::slotCheckConnection()
         qCWarning(lcAccountState()) << "Account is signed out due to SSL Handshake error. Going to perform a sign-in attempt...";
         trySignIn();
     }
-}
-
-void AccountState::slotCheckServerAvailibility()
-{
-    if (state() == AccountState::Connected
-        || state() == AccountState::SignedOut
-        || state() == AccountState::MaintenanceMode
-        || state() == AccountState::AskingCredentials) {
-        qCInfo(lcAccountState) << "Skipping server availability check for account" << _account->davUser() << "with state" << state();
-        return;
-    }
-    qCInfo(lcAccountState) << "Checking server availability for account" << _account->davUser();
-    const auto serverAvailibilityUrl = Utility::concatUrlPath(_account->url(), QLatin1String("/index.php/204"));
-    auto checkServerAvailibilityJob = _account->sendRequest(QByteArrayLiteral("GET"), serverAvailibilityUrl);
-    connect(checkServerAvailibilityJob, &SimpleNetworkJob::finishedSignal, this, [this](QNetworkReply *reply) {
-        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute) == 204) {
-            qCInfo(lcAccountState) << "Server is now available for account" << _account->davUser();
-            _lastCheckConnectionTimer.invalidate();
-            resetRetryCount();
-            QMetaObject::invokeMethod(this, &AccountState::slotCheckConnection, Qt::QueuedConnection);
-        }
-    });
 }
 
 void AccountState::slotPushNotificationsReady()

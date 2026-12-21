@@ -100,7 +100,6 @@ void FileProviderXPC::slotAccountStateChanged(const AccountState::State state) c
         break;
     case AccountState::SignedOut:
     case AccountState::AskingCredentials:
-    case AccountState::RedirectDetected:
         // Notify File Provider that it should show the not authenticated message
         unauthenticateExtension(extensionAccountId);
         break;

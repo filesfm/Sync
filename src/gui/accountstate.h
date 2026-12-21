@@ -63,10 +63,6 @@ public:
         /// don't bother the user too much and try again.
         ServiceUnavailable,
 
-        /// Connection is being redirected (likely a captive portal is in effect)
-        /// Do not proceed with connecting and check back later
-        RedirectDetected,
-
         /// Similar to ServiceUnavailable, but we know the server is down
         /// for maintenance
         MaintenanceMode,
@@ -192,7 +188,6 @@ protected Q_SLOTS:
 private Q_SLOTS:
 
     void slotCheckConnection();
-    void slotCheckServerAvailibility();
     void slotPushNotificationsReady();
     void slotServerUserStatusChanged();
 
@@ -232,7 +227,6 @@ private:
     QTimer _checkConnectionTimer;
     QElapsedTimer _lastCheckConnectionTimer;
 
-    QTimer _checkServerAvailibilityTimer;
 
     explicit AccountState() = default;
 

@@ -81,7 +81,7 @@ void AccountSetupFromCommandLineJob::handleAccountSetupFromCommandLine()
     _account->setCredentials(credentials);
     _account->setUrl(_serverUrl);
 
-    fetchUserName();
+    checkLastModifiedWithPropfind();
 }
 
 void AccountSetupFromCommandLineJob::checkLastModifiedWithPropfind()
@@ -216,25 +216,4 @@ void AccountSetupFromCommandLineJob::printAccountSetupFromCommandLineStatusAndEx
     });
 }
 
-void AccountSetupFromCommandLineJob::fetchUserName()
-{
-    const auto fetchUserNameJob = new JsonApiJob(_account, QStringLiteral("/ocs/v1.php/cloud/user"));
-    connect(fetchUserNameJob, &JsonApiJob::jsonReceived, this, [this](const QJsonDocument &json, int statusCode) {
-        sender()->deleteLater();
-
-        if (statusCode != 100) {
-            printAccountSetupFromCommandLineStatusAndExit("Could not fetch username.", true);
-            return;
-        }
-
-        const auto objData = json.object().value("ocs").toObject().value("data").toObject();
-        const auto userId = objData.value("id").toString("");
-        const auto displayName = objData.value("display-name").toString("");
-        _account->setDavUser(userId);
-        _account->setDavDisplayName(displayName);
-
-        checkLastModifiedWithPropfind();
-    });
-    fetchUserNameJob->start();
-}
 }

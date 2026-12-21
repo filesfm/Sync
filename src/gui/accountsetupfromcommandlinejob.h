@@ -51,7 +51,6 @@ private slots:
 
     void printAccountSetupFromCommandLineStatusAndExit(const QString &status, bool isFailure);
 
-    void fetchUserName();
 
 private:
     QString _appPassword;

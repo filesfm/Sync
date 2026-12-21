@@ -350,27 +350,11 @@ void OwncloudSetupWizard::slotConnectToOCUrl(const QString &url)
         creds->persist();
     }
 
-    const auto fetchUserNameJob = new JsonApiJob(_ocWizard->account()->sharedFromThis(), QStringLiteral("/ocs/v1.php/cloud/user"));
-    connect(fetchUserNameJob, &JsonApiJob::jsonReceived, this, [this, url](const QJsonDocument &json, int statusCode) {
-        if (statusCode != 100) {
-            qCWarning(lcWizard) << "Could not fetch username.";
-        }
+    _ocWizard->setField(QLatin1String("OCUrl"), url);
+    _ocWizard->appendToConfigurationLog(tr("Trying to connect to %1 at %2 …")
+                                            .arg(Theme::instance()->appNameGUI(), url));
 
-        sender()->deleteLater();
-
-        const auto objData = json.object().value("ocs").toObject().value("data").toObject();
-        const auto userId = objData.value("id").toString("");
-        const auto displayName = objData.value("display-name").toString("");
-        _ocWizard->account()->setDavUser(userId);
-        _ocWizard->account()->setDavDisplayName(displayName);
-
-        _ocWizard->setField(QLatin1String("OCUrl"), url);
-        _ocWizard->appendToConfigurationLog(tr("Trying to connect to %1 at %2 …")
-                                                .arg(Theme::instance()->appNameGUI(), url));
-
-        testOwnCloudConnect();
-    });
-    fetchUserNameJob->start();
+    testOwnCloudConnect();
 }
 
 void OwncloudSetupWizard::testOwnCloudConnect()

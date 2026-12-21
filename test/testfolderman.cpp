@@ -635,7 +635,6 @@ private Q_SLOTS:
             AccountState::SignedOut,
             AccountState::Disconnected,
             AccountState::ServiceUnavailable,
-            AccountState::RedirectDetected,
             AccountState::MaintenanceMode,
             AccountState::NetworkError,
             AccountState::ConfigurationError,

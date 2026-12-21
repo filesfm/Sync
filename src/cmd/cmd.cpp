@@ -647,16 +647,6 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    job = new JsonApiJob(account, QLatin1String("ocs/v1.php/cloud/user"));
-    QObject::connect(job, &JsonApiJob::jsonReceived, [&](const QJsonDocument &json) {
-        const QJsonObject data = json.object().value("ocs").toObject().value("data").toObject();
-        account->setDavUser(data.value("id").toString());
-        account->setDavDisplayName(data.value("display-name").toString());
-        loop.quit();
-    });
-    job->start();
-    loop.exec();
-
     // much lower age than the default since this utility is usually made to be run right after a change in the tests
     SyncEngine::minimumFileAgeForUpload = std::chrono::milliseconds(0);
 

@@ -68,13 +68,6 @@ void UserInfo::slotAccountStateChanged()
     }
 }
 
-void UserInfo::slotRequestFailed()
-{
-    _lastQuotaTotalBytes = 0;
-    _lastQuotaUsedBytes = 0;
-    _jobRestartTimer.start(failIntervalT);
-}
-
 bool UserInfo::canGetInfo() const
 {
     if (!_accountState || !_active) {
@@ -92,63 +85,22 @@ void UserInfo::slotFetchInfo()
         return;
     }
 
-    if (_job) {
-        // The previous job was not finished?  Then we cancel it!
-        _job->deleteLater();
-    }
-
-    AccountPtr account = _accountState->account();
-    _job = new JsonApiJob(account, QLatin1String("ocs/v1.php/cloud/user"), this);
-    _job->setTimeout(20 * 1000);
-    connect(_job.data(), &JsonApiJob::jsonReceived, this, &UserInfo::slotUpdateLastInfo);
-    connect(_job.data(), &AbstractNetworkJob::networkError, this, &UserInfo::slotRequestFailed);
-    _job->start();
-
     if (_storageDataJob) {
         _storageDataJob->deleteLater();
     }
+    AccountPtr account = _accountState->account();
     _storageDataJob = new GetStorageDataJob(account, this);
     _storageDataJob->setTimeout(20 * 1000);
     connect(_storageDataJob.data(), &GetStorageDataJob::storageDataReceived, this, &UserInfo::slotStorageDataReceived);
     connect(_storageDataJob.data(), &GetStorageDataJob::storageDataError, this, &UserInfo::slotStorageDataError);
     _storageDataJob->start();
-}
 
-void UserInfo::slotUpdateLastInfo(const QJsonDocument &json)
-{
-    auto objData = json.object().value("ocs").toObject().value("data").toObject();
-
-    AccountPtr account = _accountState->account();
-
-    if (const auto newUserId = objData.value("id").toString(); !newUserId.isEmpty()) {
-        if (QString::compare(account->davUser(), newUserId, Qt::CaseInsensitive) != 0) {
-            // TODO: the error message should be in the UI
-            qInfo() << "Authenticated with the wrong user! Please login with the account:" << account->prettyName();
-            if (const auto cred = account->credentials()) {
-                account->credentials()->askFromUser();
-            }
-            return;
-        }
-        account->setDavUser(newUserId);
-    }
-
-    QString displayName = objData.value("display-name").toString();
-    if (!displayName.isEmpty()) {
-        account->setDavDisplayName(displayName);
-    }
-
-    _jobRestartTimer.start(defaultIntervalT);
-    _lastInfoReceived = QDateTime::currentDateTime();
-
-    if(_fetchAvatarImage) {
+    if (_fetchAvatarImage) {
         auto *job = new AvatarJob(account, account->davUser(), 128, this);
         job->setTimeout(20 * 1000);
         QObject::connect(job, &AvatarJob::avatarPixmap, this, &UserInfo::slotAvatarImage);
         job->start();
-        return;
     }
-
-    emit fetchedLastInfo(this);
 }
 
 void UserInfo::slotAvatarImage(const QImage &img)
@@ -165,11 +117,20 @@ void UserInfo::slotStorageDataReceived(qint64 usedBytes, qint64 quotaBytes)
         _lastQuotaTotalBytes = quotaBytes;
         emit quotaUpdated(_lastQuotaTotalBytes, _lastQuotaUsedBytes);
     }
+    _lastInfoReceived = QDateTime::currentDateTime();
+    _jobRestartTimer.start(defaultIntervalT);
+    if (!_fetchAvatarImage) {
+        emit fetchedLastInfo(this);
+    }
 }
 
 void UserInfo::slotStorageDataError(const QString &errorString)
 {
     qInfo() << "Failed to fetch storage data:" << errorString;
+    _jobRestartTimer.start(failIntervalT);
+    if (!_fetchAvatarImage) {
+        emit fetchedLastInfo(this);
+    }
 }
 
 } // namespace OCC
