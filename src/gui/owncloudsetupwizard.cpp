@@ -384,21 +384,7 @@ void OwncloudSetupWizard::testOwnCloudConnect()
     job->setFollowRedirects(false);
     job->setProperties(QList<QByteArray>() << "getlastmodified");
     connect(job, &PropfindJob::result, _ocWizard, &OwncloudWizard::successfulStep);
-    connect(job, &PropfindJob::finishedWithError, this, [this] (QNetworkReply *reply) -> void {
-        if (reply && reply->error() == QNetworkReply::ContentAccessDenied) {
-            // A 403 might indicate that the terms of service need to be signed.
-            // catch this special case here, fall back to the standard error handler if it's not TOS-related
-            auto davException = OCC::getExceptionFromReply(reply);
-            if (!davException.first.isEmpty() && davException.first == QStringLiteral(R"(OCA\TermsOfService\TermsNotSignedException)")) {
-                // authentication was successful, but the user hasn't signed the terms of service yet.  Prompt for that in the next step
-                qCInfo(lcWizard) << "Terms of service not accepted yet!  Will prompt the user in the next step";
-                _ocWizard->_needsToAcceptTermsOfService = true;
-                _ocWizard->successfulStep();
-                return;
-            }
-        }
-        slotAuthError();
-    });
+    connect(job, &PropfindJob::finishedWithError, this, &OwncloudSetupWizard::slotAuthError);
 
     job->start();
 }

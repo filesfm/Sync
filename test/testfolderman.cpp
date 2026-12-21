@@ -640,7 +640,6 @@ private Q_SLOTS:
             AccountState::NetworkError,
             AccountState::ConfigurationError,
             AccountState::AskingCredentials,
-            AccountState::NeedToSignTermsOfService,
         };
 
         for (const auto state : disconnectedStates) {

@@ -30,7 +30,6 @@
 namespace OCC {
 
 class AccountState;
-class TermsOfServiceChecker;
 
 class OwncloudWizard;
 

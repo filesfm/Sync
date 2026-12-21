@@ -537,7 +537,6 @@ Q_SIGNALS:
     void downloadLimitSettingChanged();
     void uploadLimitChanged();
     void downloadLimitChanged();
-    void termsOfServiceNeedToBeChecked();
 
     void encryptionCertificateFingerprintChanged();
     void userCertificateNeedsMigrationChanged();

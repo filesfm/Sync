@@ -34,7 +34,6 @@ Q_DECLARE_LOGGING_CATEGORY(lcWizard)
 class WelcomePage;
 class OwncloudSetupPage;
 class OwncloudHttpCredsPage;
-class TermsOfServiceWizardPage;
 class OwncloudAdvancedSetupPage;
 class OwncloudWizardResultPage;
 class AbstractCredentials;
@@ -69,7 +68,6 @@ public:
     [[nodiscard]] bool useVirtualFileSync() const;
     [[nodiscard]] SyncDirectionMode syncDirection() const;
     [[nodiscard]] bool isConfirmBigFolderChecked() const;
-    [[nodiscard]] bool needsToAcceptTermsOfService() const;
 
     void displayError(const QString &, bool retryHTTPonly);
     [[nodiscard]] AbstractCredentials *getCredentials() const;
@@ -129,7 +127,6 @@ private:
     OwncloudSetupPage *_setupPage = nullptr;
     OwncloudHttpCredsPage *_httpCredsPage = nullptr;
     Flow2AuthCredsPage *_flow2CredsPage = nullptr;
-    TermsOfServiceWizardPage *_termsOfServicePage = nullptr;
     OwncloudAdvancedSetupPage *_advancedSetupPage = nullptr;
     OwncloudWizardResultPage *_resultPage = nullptr;
     AbstractCredentialsWizardPage *_credentialsPage = nullptr;
@@ -137,8 +134,6 @@ private:
     QStringList _setupLog;
 
     bool _registration = false;
-
-    bool _needsToAcceptTermsOfService = false;
 
     friend class OwncloudSetupWizard;
 };

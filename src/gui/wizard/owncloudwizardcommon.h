@@ -47,7 +47,6 @@ namespace WizardCommon {
         Page_ServerSetup,
         Page_HttpCreds,
         Page_Flow2AuthCreds,
-        Page_TermsOfService,
         Page_AdvancedSetup,
     };
 

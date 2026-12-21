@@ -1473,9 +1473,6 @@ void AccountSettings::slotAccountStateChanged()
             // we can't end up here as the whole block is ifdeffed
             Q_UNREACHABLE();
             break;
-        case AccountState::NeedToSignTermsOfService:
-            showConnectionLabel(tr("You need to accept the terms of service at %1.").arg(server));
-            break;
         }
     } else {
         // ownCloud is not yet configured.

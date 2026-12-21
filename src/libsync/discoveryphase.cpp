@@ -602,10 +602,6 @@ void DiscoverySingleDirectoryJob::lsJobFinishedWithErrorSlot(QNetworkReply *repl
         qCWarning(lcDiscovery) << "Server error: PROPFIND reply is not XML formatted!";
     }
 
-    if (reply->error() == QNetworkReply::ContentAccessDenied) {
-        Q_EMIT _account->termsOfServiceNeedToBeChecked();
-    }
-
     Q_EMIT finished(HttpError{ httpCode, errorString });
     deleteLater();
 }
