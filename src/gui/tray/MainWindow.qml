@@ -106,7 +106,6 @@ ApplicationWindow {
 
             if (Systray.isOpen) {
                 trayWindowHeader.currentAccountHeaderButton.accountMenu.close();
-                trayWindowHeader.appsMenu.close();
                 trayWindowHeader.openLocalFolderButton.closeMenu()
             }
         }

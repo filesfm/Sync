@@ -192,7 +192,6 @@
         <file>theme/white/ai-chat.svg</file>
         <file>theme/white/web.svg</file>
         <file>theme/white/web-outline.svg</file>
-        <file>theme/white/talk-app.svg</file>
         <file>theme/white/nc-assistant-app.svg</file>
         <file>theme/white/caret-down.svg</file>
         <file>theme/black/caret-down.svg</file>
@@ -247,7 +246,6 @@
         <file>theme/delete.svg</file>
         <file>theme/send.svg</file>
         <file>theme/call-notification.wav</file>
-        <file>theme/talk-app.svg</file>
         <file>theme/chevron-double-up.svg</file>
         <file>theme/filetypes/file.svg</file>
         <file>theme/filetypes/folder.svg</file>

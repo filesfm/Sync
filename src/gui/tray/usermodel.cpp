@@ -76,8 +76,7 @@ User::User(AccountStatePtr &account, const bool &isCurrent, QObject *parent)
     connect(_account.data(), &AccountState::stateChanged,
             [=]() { if (isConnected()) {slotRefreshImmediately();} });
     connect(_account.data(), &AccountState::stateChanged, this, &User::accountStateChanged);
-    connect(_account.data(), &AccountState::hasFetchedNavigationApps,
-        this, &User::slotRebuildNavigationAppList);
+    connect(_account.data(), &AccountState::stateChanged, this, &User::featuredAppChanged);
     connect(_account->account().data(), &Account::accountChangedDisplayName, this, &User::nameChanged);
 
     connect(FolderMan::instance(), &FolderMan::folderListChanged, this, &User::hasLocalFolderChanged);
@@ -500,13 +499,6 @@ void User::slotRefreshNotifications()
     } else {
         qCWarning(lcActivity) << "Notification request counter not zero.";
     }
-}
-
-void User::slotRebuildNavigationAppList()
-{
-    emit featuredAppChanged();
-    // Rebuild App list
-    UserAppsModel::instance()->buildAppList();
 }
 
 void User::slotNotificationRequestFinished(int statusCode)
@@ -1100,30 +1092,19 @@ bool User::hasLocalFolder() const
     return getFolder() != nullptr;
 }
 
-bool User::serverHasTalk() const
-{
-    return talkApp() != nullptr;
-}
-
 bool User::isFeaturedAppEnabled() const
 {
-    return isNcAssistantEnabled() || serverHasTalk();
+    return isNcAssistantEnabled();
 }
 
 QString User::featuredAppIcon() const
 {
-    return isNcAssistantEnabled() ? "image://svgimage-custom-color/nc-assistant-app.svg"
-                                  : "image://svgimage-custom-color/talk-app.svg";
+    return QStringLiteral("image://svgimage-custom-color/nc-assistant-app.svg");
 }
 
 QString User::featuredAppAccessibleName() const
 {
-    return isNcAssistantEnabled() ? tr("Open Nextcloud Assistant in browser") : tr("Open Nextcloud Talk in browser");
-}
-
-AccountApp *User::talkApp() const
-{
-    return _account->findApp(QStringLiteral("spreed"));
+    return tr("Open Nextcloud Assistant in browser");
 }
 
 bool User::hasActivities() const
@@ -1149,11 +1130,6 @@ QColor User::headerTextColor() const
 QColor User::accentColor() const
 {
     return _account->account()->accentColor();
-}
-
-AccountAppList User::appList() const
-{
-    return _account->appList();
 }
 
 bool User::isCurrentUser() const
@@ -1452,16 +1428,9 @@ void UserModel::openCurrentAccountFeaturedApp()
         return;
     }
 
-    if (currentUser()->isNcAssistantEnabled()) {
-        auto serverUrl = currentUser()->server(false);
-        const auto assistanceUrl = serverUrl.append("/apps/assistant/");
-        Utility::openUrlSafely(QUrl::fromUserInput(assistanceUrl));
-        return;
-    }
-
-    if (const auto talkApp = currentUser()->talkApp()) {
-        Utility::openBrowser(talkApp->url());
-    }
+    auto serverUrl = currentUser()->server(false);
+    const auto assistanceUrl = serverUrl.append("/apps/assistant/");
+    Utility::openUrlSafely(QUrl::fromUserInput(assistanceUrl));
 }
 
 
@@ -1652,14 +1621,6 @@ void UserModel::fetchCurrentActivityModel()
     _users[currentUserId()]->slotRefresh();
 }
 
-AccountAppList UserModel::appList() const
-{
-    if (_currentUserId < 0 || _currentUserId >= _users.size())
-        return {};
-
-    return _users[_currentUserId]->appList();
-}
-
 User *UserModel::currentUser() const
 {
     if (currentUserId() < 0 || currentUserId() >= _users.size())
@@ -1816,80 +1777,5 @@ QQuickImageResponse *ImageProvider::requestImageResponse(const QString &id, cons
     return response;
 }
 
-/*-------------------------------------------------------------------------------------*/
-
-UserAppsModel *UserAppsModel::_instance = nullptr;
-
-UserAppsModel *UserAppsModel::instance()
-{
-    if (!_instance) {
-        _instance = new UserAppsModel();
-    }
-    return _instance;
-}
-
-UserAppsModel::UserAppsModel(QObject *parent)
-    : QAbstractListModel(parent)
-{
-}
-
-void UserAppsModel::buildAppList()
-{
-    if (rowCount() > 0) {
-        beginRemoveRows(QModelIndex(), 0, rowCount() - 1);
-        _apps.clear();
-        endRemoveRows();
-    }
-
-    if (UserModel::instance()->appList().count() > 0) {
-        const auto talkApp = UserModel::instance()->currentUser()->talkApp();
-        for (const auto &app : UserModel::instance()->appList()) {
-            // Filter out Talk because we have a dedicated button for it
-            if (talkApp && app->id() == talkApp->id() && !UserModel::instance()->currentUser()->isNcAssistantEnabled()) {
-                continue;
-            }
-
-            beginInsertRows(QModelIndex(), rowCount(), rowCount());
-            _apps << app;
-            endInsertRows();
-        }
-    }
-}
-
-void UserAppsModel::openAppUrl(const QUrl &url)
-{
-    Utility::openBrowser(url);
-}
-
-int UserAppsModel::rowCount(const QModelIndex &parent) const
-{
-    Q_UNUSED(parent);
-    return _apps.count();
-}
-
-QVariant UserAppsModel::data(const QModelIndex &index, int role) const
-{
-    if (index.row() < 0 || index.row() >= _apps.count()) {
-        return QVariant();
-    }
-
-    if (role == NameRole) {
-        return _apps[index.row()]->name();
-    } else if (role == UrlRole) {
-        return _apps[index.row()]->url();
-    } else if (role == IconUrlRole) {
-        return _apps[index.row()]->iconUrl().toString();
-    }
-    return QVariant();
-}
-
-QHash<int, QByteArray> UserAppsModel::roleNames() const
-{
-    QHash<int, QByteArray> roles;
-    roles[NameRole] = "appName";
-    roles[UrlRole] = "appUrl";
-    roles[IconUrlRole] = "appIconUrl";
-    return roles;
-}
 }
 

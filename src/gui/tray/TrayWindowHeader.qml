@@ -26,7 +26,6 @@ Rectangle {
 
     readonly property alias currentAccountHeaderButton: currentAccountHeaderButton
     readonly property alias openLocalFolderButton: openLocalFolderButton
-    readonly property alias appsMenu: appsMenu
 
     color: Style.currentUserHeaderColor
 
@@ -118,32 +117,6 @@ Rectangle {
             Accessible.role: Accessible.ButtonMenu
             Accessible.name: qsTr("Open in web")
             Accessible.onPressAction: trayWindowAppsButton.clicked()
-
-            Menu {
-                id: appsMenu
-                x: Style.trayWindowMenuOffsetX
-                y: (trayWindowAppsButton.y + trayWindowAppsButton.height + Style.trayWindowMenuOffsetY)
-                width: Style.trayWindowWidth * Style.trayWindowMenuWidthFactor
-                height: implicitHeight + y > Style.trayWindowHeight ? Style.trayWindowHeight - y : implicitHeight
-                closePolicy: Menu.CloseOnPressOutsideParent | Menu.CloseOnEscape
-
-                Repeater { 
-                    model: UserAppsModel
-                    delegate: MenuItem {
-                        id: appEntry
-                        // HACK: Without creating our own component (and killing native styling)
-                        // HACK: we do not have a way to adjust the text and icon spacing.
-                        text: "  " + model.appName
-                        font.pixelSize: Style.topLinePixelSize
-                        icon.source: model.appIconUrl
-                        icon.color: palette.windowText
-                        onTriggered: UserAppsModel.openAppUrl(appUrl)
-                        Accessible.role: Accessible.MenuItem
-                        Accessible.name: qsTr("Open %1 in browser").arg(model.appName)
-                        Accessible.onPressAction: appEntry.triggered()
-                    }
-                }
-            }
         }
 
         // Vertical separator

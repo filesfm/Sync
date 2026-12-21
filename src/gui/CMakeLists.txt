@@ -103,8 +103,6 @@ set(client_SRCS
     logbrowser.cpp
     networksettings.h
     networksettings.cpp
-    ocsnavigationappsjob.h
-    ocsnavigationappsjob.cpp
     ocsjob.h
     ocsjob.cpp
     ocssharejob.h

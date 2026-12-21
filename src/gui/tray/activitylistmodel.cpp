@@ -486,10 +486,6 @@ void ActivityListModel::appendMoreActivitiesAvailableEntry()
         a._subject = tr("For more activities please open the Activity app.");
         a._dateTime = QDateTime::currentDateTime();
 
-        if (const auto *app = _accountState->findApp(QLatin1String("activity"))) {
-            a._link = app->url();
-        }
-
         addEntriesToActivityList({a});
     }
 }

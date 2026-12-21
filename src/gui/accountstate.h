@@ -33,11 +33,9 @@ namespace OCC {
 
 class AccountState;
 class Account;
-class AccountApp;
 class RemoteWipe;
 
 using AccountStatePtr = QExplicitlySharedDataPointer<AccountState>;
-using AccountAppList = QList<AccountApp *>;
 
 /**
  * @brief Extra info about an ownCloud server account.
@@ -103,9 +101,6 @@ public:
 
     bool isSignedOut() const;
 
-    AccountAppList appList() const;
-    AccountApp* findApp(const QString &appId) const;
-
     /** A user-triggered sign out which disconnects, stops syncs
      * for the account and forgets the password. */
     void signOutByUi();
@@ -146,15 +141,6 @@ public:
     */
     void setNotificationsEtagResponseHeader(const QByteArray &value);
 
-    /** Saves the ETag Response header from the last Navigation Apps api
-     * request with statusCode 200.
-    */
-    QByteArray navigationAppsEtagResponseHeader() const;
-
-    /** Returns the ETag Response header from the last Navigation Apps api
-     * request with statusCode 200.
-    */
-    void setNavigationAppsEtagResponseHeader(const QByteArray &value);
 
     ///Asks for user credentials
     void handleInvalidCredentials();
@@ -181,7 +167,6 @@ public slots:
 
 private:
     virtual void setState(State state);
-    void fetchNavigationApps();
 
     int retryCount() const;
     void increaseRetryCount();
@@ -190,7 +175,6 @@ private:
 signals:
     void stateChanged(OCC::AccountState::State state);
     void isConnectedChanged();
-    void hasFetchedNavigationApps();
     void statusChanged();
     void desktopNotificationsAllowedChanged();
 
@@ -204,9 +188,6 @@ protected Q_SLOTS:
     void slotCredentialsFetched(OCC::AbstractCredentials *creds);
     void slotCredentialsAsked(OCC::AbstractCredentials *creds);
 
-    void slotNavigationAppsFetched(const QJsonDocument &reply, int statusCode);
-    void slotEtagResponseHeaderReceived(const QByteArray &value, int statusCode);
-    void slotOcsError(int statusCode, const QString &message);
 
 private Q_SLOTS:
 
@@ -225,7 +206,6 @@ private:
     QDateTime _timeOfLastETagCheck;
     QPointer<ConnectionValidator> _connectionValidator;
     QByteArray _notificationsEtagResponseHeader;
-    QByteArray _navigationAppsEtagResponseHeader;
 
     /**
      * Starts counting when the server starts being back up after 503 or
@@ -245,11 +225,6 @@ private:
      */
     RemoteWipe *_remoteWipe = nullptr;
 
-    /**
-     * Holds the App names and URLs available on the server
-     */
-    AccountAppList _apps;
-
     bool _isDesktopNotificationsAllowed = false;
 
     int _retryCount = 0;
@@ -262,27 +237,6 @@ private:
     explicit AccountState() = default;
 
     friend class ::FakeAccountState;
-};
-
-class AccountApp : public QObject
-{
-    Q_OBJECT
-public:
-    AccountApp(const QString &name, const QUrl &url,
-        const QString &id, const QUrl &iconUrl,
-        QObject* parent = nullptr);
-
-    [[nodiscard]] QString name() const;
-    [[nodiscard]] QUrl url() const;
-    [[nodiscard]] QString id() const;
-    [[nodiscard]] QUrl iconUrl() const;
-
-private:
-    QString _name;
-    QUrl _url;
-
-    QString _id;
-    QUrl _iconUrl;
 };
 
 }

@@ -369,9 +369,6 @@ void Systray::slotCurrentUserChanged()
         // Change ActivityModel
         _trayEngine->rootContext()->setContextProperty("activityModel", UserModel::instance()->currentActivityModel());
     }
-
-    // Rebuild App list
-    UserAppsModel::instance()->buildAppList();
 }
 
 void Systray::slotUpdateSyncPausedState()

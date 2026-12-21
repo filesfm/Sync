@@ -86,13 +86,11 @@ public:
     [[nodiscard]] QString featuredAppIcon() const;
     [[nodiscard]] QString featuredAppAccessibleName() const;
     [[nodiscard]] bool serverHasUserStatus() const;
-    [[nodiscard]] AccountApp *talkApp() const;
     [[nodiscard]] bool hasActivities() const;
     [[nodiscard]] bool isNcAssistantEnabled() const;
     [[nodiscard]] QColor accentColor() const;
     [[nodiscard]] QColor headerColor() const;
     [[nodiscard]] QColor headerTextColor() const;
-    [[nodiscard]] AccountAppList appList() const;
     [[nodiscard]] QImage avatar() const;
     void login() const;
     void logout() const;
@@ -141,7 +139,6 @@ public slots:
     void slotRefreshUserStatus();
     void slotRefreshImmediately();
     void setNotificationRefreshInterval(std::chrono::milliseconds interval);
-    void slotRebuildNavigationAppList();
     void slotSendReplyMessage(const int activityIndex, const QString &conversationToken, const QString &message, const QString &replyTo);
     void forceSyncNow() const;
     void slotAccountCapabilitiesChangedRefreshGroupFolders();
@@ -173,8 +170,6 @@ private:
     bool canShowNotification(const long notificationId);
 
     void checkAndRemoveSeenActivities(const ActivityList &list, const int numTalkNotificationsReceived);
-
-    [[nodiscard]] bool serverHasTalk() const;
 
     AccountStatePtr _account;
     bool _isCurrentUser;
@@ -248,8 +243,6 @@ public:
         IdRole
     };
 
-    [[nodiscard]] AccountAppList appList() const;
-
 signals:
     void addAccount();
     void currentUserChanged();
@@ -292,36 +285,5 @@ private:
     QThreadPool _pool;
 };
 
-class UserAppsModel : public QAbstractListModel
-{
-    Q_OBJECT
-public:
-    static UserAppsModel *instance();
-    ~UserAppsModel() override = default;
-
-    [[nodiscard]] int rowCount(const QModelIndex &parent = QModelIndex()) const override;
-
-    [[nodiscard]] QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
-
-    enum UserAppsRoles {
-        NameRole = Qt::UserRole + 1,
-        UrlRole,
-        IconUrlRole
-    };
-
-    void buildAppList();
-
-public slots:
-    void openAppUrl(const QUrl &url);
-
-protected:
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-
-private:
-    static UserAppsModel *_instance;
-    UserAppsModel(QObject *parent = nullptr);
-
-    AccountAppList _apps;
-};
 }
 #endif // USERMODEL_H
