@@ -4,7 +4,6 @@ ignore:
   - build/
   - .claude/
   - .drone.yml
-  - codecov.yml
   - .github/ISSUE_TEMPLATE/
 
 rules:

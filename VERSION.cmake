@@ -62,5 +62,5 @@ endif()
 # ------------------------------------
 # Misc
 # ------------------------------------
-# Not used anymore. For brander, please maintain craftmaster.ini
+# Not used anymore.
 set(QT_MAJOR_VERSION 6)
