@@ -39,6 +39,7 @@ void logHttp(const QByteArray &verb, const QString &url, const QByteArray &id, c
     stream << verb;
     if (reply) {
         stream << " " << reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        stream << " " << (reply->attribute(QNetworkRequest::Http2WasUsedAttribute).toBool() ? "HTTP/2" : "HTTP/1.x");
     }
     stream << " " << url << " Header: { ";
     for (const auto &it : header) {
