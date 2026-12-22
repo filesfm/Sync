@@ -874,7 +874,7 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           chmod +x "$BUILD_DIR/admin/osx/create_mac.sh"
-          "$BUILD_DIR/admin/osx/create_mac.sh" "$INSTALL_PREFIX" "$BUILD_DIR" "$PKG_SIGN_IDENTITY"
+          "$BUILD_DIR/admin/osx/create_mac.sh" "$INSTALL_PREFIX" "$BUILD_DIR" "$PKG_SIGN_IDENTITY" "$APP_SIGN_IDENTITY"
 
           # create_mac.sh names the pkg after APPLICATION_SHORTNAME/Qt/Mirall
           # version, renamed here to match the dmg's naming convention.

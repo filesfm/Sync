@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>MaintenancePane</string>
+	<key>CFBundleIdentifier</key>
+	<string>@APPLICATION_REV_DOMAIN@.installer.maintenance</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>MaintenancePane</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@MIRALL_VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@MIRALL_VERSION@</string>
+	<key>NSPrincipalClass</key>
+	<string>MaintenanceSection</string>
+	<key>InstallerSectionTitle</key>
+	<string>Maintenance</string>
+	<key>FFAppName</key>
+	<string>@APPLICATION_NAME@</string>
+	<key>FFAppPath</key>
+	<string>@MAINTENANCE_PANE_APP_PATH@</string>
+</dict>
+</plist>
