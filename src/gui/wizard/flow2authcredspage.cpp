@@ -122,10 +122,7 @@ AbstractCredentials *Flow2AuthCredsPage::getCredentials() const
     Q_ASSERT(ocWizard);
     return new WebFlowCredentials(
                 _user,
-                _appPassword,
-                ocWizard->_clientSslCertificate,
-                ocWizard->_clientSslKey,
-                ocWizard->_clientSslCaCertificates
+                _appPassword
     );
 }
 

@@ -173,18 +173,7 @@ void OwncloudSetupWizard::slotCheckServer(const QString &urlString)
     account->networkAccessManager()->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
 
     // And also reset the QSslConfiguration, for the same reason (#6832)
-    // Here the client certificate is added, if any. Later it'll be in HttpCredentials
     account->setSslConfiguration(QSslConfiguration::defaultConfiguration());
-    auto sslConfiguration = account->getOrCreateSslConfig(); // let Account set defaults
-    if (!_ocWizard->_clientSslCertificate.isNull()) {
-        sslConfiguration.setLocalCertificate(_ocWizard->_clientSslCertificate);
-        sslConfiguration.setPrivateKey(_ocWizard->_clientSslKey);
-    }
-    // Be sure to merge the CAs
-    auto ca = sslConfiguration.systemCaCertificates();
-    ca.append(_ocWizard->_clientSslCaCertificates);
-    sslConfiguration.setCaCertificates(ca);
-    account->setSslConfiguration(sslConfiguration);
 
     // Make sure TCP connections get re-established
     account->networkAccessManager()->clearAccessCache();

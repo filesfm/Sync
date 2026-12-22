@@ -63,13 +63,6 @@
          </property>
         </widget>
        </item>
-       <item>
-        <widget class="QPushButton" name="btnClientSideTLS">
-         <property name="text">
-          <string>Configure client-side TLS certificate</string>
-         </property>
-        </widget>
-       </item>
       </layout>
      </item>
     </layout>

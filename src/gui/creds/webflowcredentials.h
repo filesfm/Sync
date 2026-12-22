@@ -1,10 +1,7 @@
 #ifndef WEBFLOWCREDENTIALS_H
 #define WEBFLOWCREDENTIALS_H
 
-#include <QSslCertificate>
-#include <QSslKey>
 #include <QNetworkRequest>
-#include <QQueue>
 
 #include "creds/abstractcredentials.h"
 
@@ -36,12 +33,7 @@ public:
     static constexpr QNetworkRequest::Attribute DontAddCredentialsAttribute = QNetworkRequest::User;
 
     explicit WebFlowCredentials();
-    WebFlowCredentials(
-            const QString &user,
-            const QString &password,
-            const QSslCertificate &certificate = QSslCertificate(),
-            const QSslKey &key = QSslKey(),
-            const QList<QSslCertificate> &caCertificates = QList<QSslCertificate>());
+    WebFlowCredentials(const QString &user, const QString &password);
 
     [[nodiscard]] QString authType() const override;
     [[nodiscard]] QString user() const override;
@@ -68,43 +60,15 @@ private slots:
     void slotAskFromUserCredentialsProvided(const QString &user, const QString &pass, const QString &host);
     void slotAskFromUserCancelled();
 
-    void slotReadClientCertPEMJobDone(KeychainChunk::ReadJob *readJob);
-    void slotReadClientKeyPEMJobDone(KeychainChunk::ReadJob *readJob);
-    void slotReadClientCaCertsPEMJobDone(KeychainChunk::ReadJob *readJob);
     void slotReadPasswordJobDone(QKeychain::Job *incomingJob);
 
-    void slotWriteClientCertPEMJobDone(KeychainChunk::WriteJob *writeJob);
-    void slotWriteClientKeyPEMJobDone(KeychainChunk::WriteJob *writeJob);
-    void slotWriteClientCaCertsPEMJobDone(KeychainChunk::WriteJob *writeJob);
     void slotWriteJobDone(QKeychain::Job *);
-
-private:
-    /*
-     * Windows: Workaround for CredWriteW used by QtKeychain
-     *
-     *          Saving all client CA's within one credential may result in:
-     *          Error: "Credential size exceeds maximum size of 2560"
-     */
-    void readSingleClientCaCertPEM();
-    void writeSingleClientCaCertPEM();
-
-    /*
-     * Since we're limited by Windows limits, we just create our own
-     * limit to avoid evil things happening by endless recursion
-     *
-     * Better than storing the count and relying on maybe-hacked values
-     */
-    static constexpr int _clientSslCaCertificatesMaxCount = 10;
-    QQueue<QSslCertificate> _clientSslCaCertificatesWriteQueue;
 
 protected:
     /** Reads data from keychain locations
      *
      * Goes through
-     *   slotReadClientCertPEMJobDone to
-     *   slotReadClientKeyPEMJobDone to
-     *   slotReadClientCaCertsPEMJobDone to
-     *   slotReadJobDone
+     *   slotReadPasswordJobDone
      */
     void fetchFromKeychainHelper();
 
@@ -115,9 +79,6 @@ protected:
 
     QString _user;
     QString _password;
-    QSslKey _clientSslKey;
-    QSslCertificate _clientSslCertificate;
-    QList<QSslCertificate> _clientSslCaCertificates;
 
     bool _ready = false;
     bool _credentialsValid = false;
@@ -128,4 +89,4 @@ protected:
 
 } // namespace OCC
 
-#endif // WEBFLOWCREDENTIALS_H
+#endif

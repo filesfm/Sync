@@ -8,8 +8,6 @@
 #define MIRALL_CREDS_HTTP_CREDENTIALS_H
 
 #include <QMap>
-#include <QSslCertificate>
-#include <QSslKey>
 #include <QNetworkRequest>
 #include "creds/abstractcredentials.h"
 
@@ -36,23 +34,17 @@ namespace OCC {
 
    The authentication mechanism looks like this.
 
-   1) First, AccountState will attempt to load the certificate from the keychain
+   1) First, AccountState will attempt to load the password from the keychain
 
    ---->  fetchFromKeychain
-                |                           }
-                v                            }
-          slotReadClientCertPEMJobDone       }     There are first 3 QtKeychain jobs to fetch
-                |                             }   the TLS client keys, if any, and the password
-                v                            }
-          slotReadClientKeyPEMJobDone        }
-                |                           }
+                |
+                v
+            slotReadPasswordFromKeychain
+                |
                 v
             slotReadJobDone
                 |        |
                 |        +-------> Q_EMIT fetched()
-                |
-                v
-            refreshAccessToken()
                 |
                 v
             Q_EMIT fetched()
@@ -68,8 +60,7 @@ class OWNCLOUDSYNC_EXPORT HttpCredentials : public AbstractCredentials
 
 public:
     HttpCredentials();
-    explicit HttpCredentials(const QString &user, const QString &password,
-            const QByteArray &clientCertBundle = QByteArray(), const QByteArray &clientCertPassword = QByteArray());
+    explicit HttpCredentials(const QString &user, const QString &password);
 
     [[nodiscard]] QString authType() const override;
     [[nodiscard]] QNetworkAccessManager *createQNAM() const override;
@@ -93,32 +84,16 @@ public:
 private Q_SLOTS:
     void slotAuthentication(QNetworkReply *, QAuthenticator *);
 
-    void slotReadClientCertPasswordJobDone(QKeychain::Job *);
-    void slotReadClientCertPEMJobDone(QKeychain::Job *);
-    void slotReadClientKeyPEMJobDone(QKeychain::Job *);
-
     void slotReadPasswordFromKeychain();
     void slotReadJobDone(QKeychain::Job *);
-
-    void slotWriteClientCertPasswordJobDone(QKeychain::Job *);
-    void slotWriteClientCertPEMJobDone(QKeychain::Job *);
-    void slotWriteClientKeyPEMJobDone(QKeychain::Job *);
 
     void slotWritePasswordToKeychain();
     void slotWriteJobDone(QKeychain::Job *);
 
 protected:
-    /** Reads data from keychain locations
-     *
-     * Goes through
-     *   slotReadClientCertPEMJobDone to
-     *   slotReadClientCertPEMJobDone to
-     *   slotReadJobDone
-     */
-    void fetchFromKeychainHelper();
-
     /// Wipes legacy keychain locations
     void deleteOldKeychainEntries();
+    void deleteClientCertKeychainEntries();
 
     /** Whether to bow out now because a retry will happen later
      *
@@ -130,12 +105,6 @@ protected:
      */
     bool keychainUnavailableRetryLater(QKeychain::ReadPasswordJob *);
 
-    /** Takes client cert pkcs12 and unwraps the key/cert.
-     *
-     * Returns false on failure.
-     */
-    bool unpackClientCertBundle();
-
     QString _user;
     QString _password; // user's password
     QString _previousPassword;
@@ -143,10 +112,6 @@ protected:
     QString _fetchErrorString;
     bool _ready = false;
 
-    QByteArray _clientCertBundle;
-    QByteArray _clientCertPassword;
-    QSslKey _clientSslKey;
-    QSslCertificate _clientSslCertificate;
     bool _keychainMigration = false;
     bool _retryOnKeyChainError = true; // true if we haven't done yet any reading from keychain
 };

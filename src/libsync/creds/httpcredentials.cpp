@@ -8,10 +8,8 @@
 #include <QMutex>
 #include <QNetworkReply>
 #include <QSettings>
-#include <QSslKey>
 #include <QJsonObject>
 #include <QJsonDocument>
-#include <QBuffer>
 
 #include <qt6keychain/keychain.h>
 
@@ -30,7 +28,6 @@ Q_LOGGING_CATEGORY(lcHttpCredentials, "nextcloud.sync.credentials.http", QtInfoM
 
 namespace {
     const char userC[] = "user";
-    const char clientCertBundleC[] = "clientCertPkcs12";
     const char clientCertPasswordC[] = "_clientCertPassword";
     const char clientCertificatePEMC[] = "_clientCertificatePEM";
     const char clientKeyPEMC[] = "_clientKeyPEM";
@@ -63,14 +60,6 @@ protected:
             }
         }
 
-        if (_cred && !_cred->_clientSslKey.isNull() && !_cred->_clientSslCertificate.isNull()) {
-            // SSL configuration
-            QSslConfiguration sslConfiguration = req.sslConfiguration();
-            sslConfiguration.setLocalCertificate(_cred->_clientSslCertificate);
-            sslConfiguration.setPrivateKey(_cred->_clientSslKey);
-            req.setSslConfiguration(sslConfiguration);
-        }
-
         return AccessManager::createRequest(op, req, outgoingData);
     }
 
@@ -92,17 +81,12 @@ static void addSettingsToJob(Account *account, QKeychain::Job *job)
 HttpCredentials::HttpCredentials() = default;
 
 // From wizard
-HttpCredentials::HttpCredentials(const QString &user, const QString &password, const QByteArray &clientCertBundle, const QByteArray &clientCertPassword)
+HttpCredentials::HttpCredentials(const QString &user, const QString &password)
     : _user(user)
     , _password(password)
     , _ready(true)
-    , _clientCertBundle(clientCertBundle)
-    , _clientCertPassword(clientCertPassword)
     , _retryOnKeyChainError(false)
 {
-    if (!unpackClientCertBundle()) {
-        ASSERT(false, "pkcs12 client cert bundle passed to HttpCredentials must be valid");
-    }
 }
 
 QString HttpCredentials::authType() const
@@ -161,37 +145,8 @@ void HttpCredentials::fetchFromKeychain(const QString &appName)
         Q_EMIT fetched();
     } else {
         _keychainMigration = false;
-        fetchFromKeychainHelper();
+        slotReadPasswordFromKeychain();
     }
-}
-
-void HttpCredentials::fetchFromKeychainHelper()
-{
-    _clientCertBundle = _account->credentialSetting(QLatin1String(clientCertBundleC)).toByteArray();
-    if (!_clientCertBundle.isEmpty()) {
-        // New case (>=2.6): We have a bundle in the settings and read the password from
-        // the keychain
-        auto job = new QKeychain::ReadPasswordJob(Theme::instance()->appName());
-        addSettingsToJob(_account, job);
-        job->setInsecureFallback(false);
-        job->setKey(keychainKey(_account->url().toString(), _user + clientCertPasswordC, _account->id()));
-        connect(job, &QKeychain::Job::finished, this, &HttpCredentials::slotReadClientCertPasswordJobDone);
-        job->start();
-        return;
-    }
-
-    // Old case (pre 2.6): Read client cert and then key from keychain
-    const QString kck = keychainKey(
-        _account->url().toString(),
-        _user + clientCertificatePEMC,
-        _keychainMigration ? QString() : _account->id());
-
-    auto *job = new QKeychain::ReadPasswordJob(Theme::instance()->appName());
-    addSettingsToJob(_account, job);
-    job->setInsecureFallback(false);
-    job->setKey(kck);
-    connect(job, &QKeychain::Job::finished, this, &HttpCredentials::slotReadClientCertPEMJobDone);
-    job->start();
 }
 
 void HttpCredentials::deleteOldKeychainEntries()
@@ -209,6 +164,17 @@ void HttpCredentials::deleteOldKeychainEntries()
     startDeleteJob(_user + clientCertificatePEMC);
 }
 
+void HttpCredentials::deleteClientCertKeychainEntries()
+{
+    for (const char *suffix : {clientCertPasswordC, clientCertificatePEMC, clientKeyPEMC}) {
+        auto *job = new QKeychain::DeletePasswordJob(Theme::instance()->appName());
+        addSettingsToJob(_account, job);
+        job->setInsecureFallback(false);
+        job->setKey(keychainKey(_account->url().toString(), _user + QLatin1String(suffix), _account->id()));
+        job->start();
+    }
+}
+
 bool HttpCredentials::keychainUnavailableRetryLater(QKeychain::ReadPasswordJob *incoming)
 {
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
@@ -219,7 +185,7 @@ bool HttpCredentials::keychainUnavailableRetryLater(QKeychain::ReadPasswordJob *
         // (Issues #4274 and #6522)
         // (For kwallet, the error is OtherError instead of NoBackendAvailable, maybe a bug in QtKeychain)
         qCInfo(lcHttpCredentials) << "Backend unavailable (yet?) Retrying in a few seconds." << incoming->errorString();
-        QTimer::singleShot(10000, this, &HttpCredentials::fetchFromKeychainHelper);
+        QTimer::singleShot(10000, this, &HttpCredentials::slotReadPasswordFromKeychain);
         _retryOnKeyChainError = false;
         return true;
     }
@@ -228,81 +194,6 @@ bool HttpCredentials::keychainUnavailableRetryLater(QKeychain::ReadPasswordJob *
 #endif
     _retryOnKeyChainError = false;
     return false;
-}
-
-void HttpCredentials::slotReadClientCertPasswordJobDone(QKeychain::Job *job)
-{
-    auto readJob = qobject_cast<QKeychain::ReadPasswordJob*>(job);
-    if (keychainUnavailableRetryLater(readJob)) {
-        return;
-    }
-
-    if (readJob->error() == QKeychain::NoError) {
-        _clientCertPassword = readJob->binaryData();
-    } else {
-        qCWarning(lcHttpCredentials) << "Could not retrieve client cert password from keychain" << readJob->errorString();
-    }
-
-    if (!unpackClientCertBundle()) {
-        qCWarning(lcHttpCredentials) << "Could not unpack client cert bundle";
-    }
-    _clientCertBundle.clear();
-    _clientCertPassword.clear();
-
-    slotReadPasswordFromKeychain();
-}
-
-void HttpCredentials::slotReadClientCertPEMJobDone(QKeychain::Job *incoming)
-{
-    auto readJob = qobject_cast<QKeychain::ReadPasswordJob*>(incoming);
-    if (keychainUnavailableRetryLater(readJob)) {
-        return;
-    }
-
-    // Store PEM in memory
-    if (readJob->error() == QKeychain::NoError && readJob->binaryData().length() > 0) {
-        QList<QSslCertificate> sslCertificateList = QSslCertificate::fromData(readJob->binaryData(), QSsl::Pem);
-        if (sslCertificateList.length() >= 1) {
-            _clientSslCertificate = sslCertificateList.at(0);
-        }
-    }
-
-    // Load key too
-    const QString kck = keychainKey(
-        _account->url().toString(),
-        _user + clientKeyPEMC,
-        _keychainMigration ? QString() : _account->id());
-
-    auto *job = new QKeychain::ReadPasswordJob(Theme::instance()->appName());
-    addSettingsToJob(_account, job);
-    job->setInsecureFallback(false);
-    job->setKey(kck);
-    connect(job, &QKeychain::ReadPasswordJob::finished, this, &HttpCredentials::slotReadClientKeyPEMJobDone);
-    job->start();
-}
-
-void HttpCredentials::slotReadClientKeyPEMJobDone(QKeychain::Job *incoming)
-{
-    auto readJob = qobject_cast<QKeychain::ReadPasswordJob*>(incoming);
-    // Store key in memory
-
-    if (readJob->error() == QKeychain::NoError && readJob->binaryData().length() > 0) {
-        QByteArray clientKeyPEM = readJob->binaryData();
-        // FIXME Unfortunately Qt has a bug and we can't just use QSsl::Opaque to let it
-        // load whatever we have. So we try until it works.
-        _clientSslKey = QSslKey(clientKeyPEM, QSsl::Rsa);
-        if (_clientSslKey.isNull()) {
-            _clientSslKey = QSslKey(clientKeyPEM, QSsl::Dsa);
-        }
-        if (_clientSslKey.isNull()) {
-            _clientSslKey = QSslKey(clientKeyPEM, QSsl::Ec);
-        }
-        if (_clientSslKey.isNull()) {
-            qCWarning(lcHttpCredentials) << "Could not load SSL key into Qt!";
-        }
-    }
-
-    slotReadPasswordFromKeychain();
 }
 
 void HttpCredentials::slotReadPasswordFromKeychain()
@@ -332,6 +223,10 @@ bool HttpCredentials::stillValid(QNetworkReply *reply)
 void HttpCredentials::slotReadJobDone(QKeychain::Job *incoming)
 {
     auto *job = dynamic_cast<QKeychain::ReadPasswordJob *>(incoming);
+    if (keychainUnavailableRetryLater(job)) {
+        return;
+    }
+
     QKeychain::Error error = job->error();
 
     // If we can't find the credentials at the keys that include the account id,
@@ -340,7 +235,7 @@ void HttpCredentials::slotReadJobDone(QKeychain::Job *incoming)
         qCWarning(lcHttpCredentials)
             << "Could not find keychain entries, attempting to read from legacy locations";
         _keychainMigration = true;
-        fetchFromKeychainHelper();
+        slotReadPasswordFromKeychain();
         return;
     }
 
@@ -412,6 +307,7 @@ void HttpCredentials::invalidateToken()
 void HttpCredentials::forgetSensitiveData()
 {
     invalidateToken();
+    deleteClientCertKeychainEntries();
     _previousPassword.clear();
 }
 
@@ -423,84 +319,22 @@ void HttpCredentials::persist()
     }
 
     _account->setCredentialSetting(QLatin1String(userC), _user);
-    if (!_clientCertBundle.isEmpty()) {
-        // Note that the _clientCertBundle will often be cleared after usage,
-        // it's just written if it gets passed into the constructor.
-        _account->setCredentialSetting(QLatin1String(clientCertBundleC), _clientCertBundle);
-    }
     Q_EMIT _account->wantsAccountSaved(_account->sharedFromThis());
 
-    // write secrets to the keychain
-    if (!_clientCertBundle.isEmpty()) {
-        // Option 1: If we have a pkcs12 bundle, that'll be written to the config file
-        // and we'll just store the bundle password in the keychain. That's preferred
-        // since the keychain on older Windows platforms can only store a limited number
-        // of bytes per entry and key/cert may exceed that.
-        auto *job = new QKeychain::WritePasswordJob(Theme::instance()->appName());
-        addSettingsToJob(_account, job);
-        job->setInsecureFallback(false);
-        connect(job, &QKeychain::Job::finished, this, &HttpCredentials::slotWriteClientCertPasswordJobDone);
-        job->setKey(keychainKey(_account->url().toString(), _user + clientCertPasswordC, _account->id()));
-        job->setBinaryData(_clientCertPassword);
-        job->start();
-        _clientCertBundle.clear();
-        _clientCertPassword.clear();
-    } else if (_account->credentialSetting(QLatin1String(clientCertBundleC)).isNull() && !_clientSslCertificate.isNull()) {
-        // Option 2, pre 2.6 configs: We used to store the raw cert/key in the keychain and
-        // still do so if no bundle is available. We can't currently migrate to Option 1
-        // because we have no functions for creating an encrypted pkcs12 bundle.
-        auto *job = new QKeychain::WritePasswordJob(Theme::instance()->appName());
-        addSettingsToJob(_account, job);
-        job->setInsecureFallback(false);
-        connect(job, &QKeychain::Job::finished, this, &HttpCredentials::slotWriteClientCertPEMJobDone);
-        job->setKey(keychainKey(_account->url().toString(), _user + clientCertificatePEMC, _account->id()));
-        job->setBinaryData(_clientSslCertificate.toPem());
-        job->start();
-    } else {
-        // Option 3: no client certificate at all (or doesn't need to be written)
-        slotWritePasswordToKeychain();
-    }
-}
-
-void HttpCredentials::slotWriteClientCertPasswordJobDone(QKeychain::Job *finishedJob)
-{
-    if (finishedJob && finishedJob->error() != QKeychain::NoError) {
-        qCWarning(lcHttpCredentials) << "Could not write client cert password to credentials"
-                                     << finishedJob->error() << finishedJob->errorString();
-    }
-
     slotWritePasswordToKeychain();
 }
 
-void HttpCredentials::slotWriteClientCertPEMJobDone(QKeychain::Job *finishedJob)
+void HttpCredentials::slotAuthentication(QNetworkReply *reply, QAuthenticator *authenticator)
 {
-    if (finishedJob && finishedJob->error() != QKeychain::NoError) {
-        qCWarning(lcHttpCredentials) << "Could not write client cert to credentials"
-                                     << finishedJob->error() << finishedJob->errorString();
+    if (!_ready) {
+        return;
     }
 
-    // write ssl key if there is one
-    if (!_clientSslKey.isNull()) {
-        auto *job = new QKeychain::WritePasswordJob(Theme::instance()->appName());
-        addSettingsToJob(_account, job);
-        job->setInsecureFallback(false);
-        connect(job, &QKeychain::Job::finished, this, &HttpCredentials::slotWriteClientKeyPEMJobDone);
-        job->setKey(keychainKey(_account->url().toString(), _user + clientKeyPEMC, _account->id()));
-        job->setBinaryData(_clientSslKey.toPem());
-        job->start();
-    } else {
-        slotWriteClientKeyPEMJobDone(nullptr);
-    }
-}
-
-void HttpCredentials::slotWriteClientKeyPEMJobDone(QKeychain::Job *finishedJob)
-{
-    if (finishedJob && finishedJob->error() != QKeychain::NoError) {
-        qCWarning(lcHttpCredentials) << "Could not write client key to credentials"
-                                     << finishedJob->error() << finishedJob->errorString();
-    }
-
-    slotWritePasswordToKeychain();
+    Q_UNUSED(authenticator)
+    // Because of issue #4326, we need to set the login and password manually at every requests
+    // Thus, if we reach this signal, those credentials were invalid and we terminate.
+    qCWarning(lcHttpCredentials) << "Stop request: Authentication failed for " << reply->url().toString();
+    reply->setProperty(authenticationFailedC, true);
 }
 
 void HttpCredentials::slotWritePasswordToKeychain()
@@ -522,19 +356,6 @@ void HttpCredentials::slotWriteJobDone(QKeychain::Job *job)
     }
 }
 
-void HttpCredentials::slotAuthentication(QNetworkReply *reply, QAuthenticator *authenticator)
-{
-    if (!_ready) {
-        return;
-    }
-
-    Q_UNUSED(authenticator)
-    // Because of issue #4326, we need to set the login and password manually at every requests
-    // Thus, if we reach this signal, those credentials were invalid and we terminate.
-    qCWarning(lcHttpCredentials) << "Stop request: Authentication failed for " << reply->url().toString();
-    reply->setProperty(authenticationFailedC, true);
-}
-
 bool HttpCredentials::retryIfNeeded(AbstractNetworkJob *job)
 {
     auto *reply = job->reply();
@@ -544,19 +365,6 @@ bool HttpCredentials::retryIfNeeded(AbstractNetworkJob *job)
 
     job->retry();
     return true;
-}
-
-bool HttpCredentials::unpackClientCertBundle()
-{
-    if (_clientCertBundle.isEmpty()) {
-        return true;
-    }
-
-    QBuffer certBuffer(&_clientCertBundle);
-    certBuffer.open(QIODevice::ReadOnly);
-    QList<QSslCertificate> clientCaCertificates;
-    return QSslCertificate::importPkcs12(
-            &certBuffer, &_clientSslKey, &_clientSslCertificate, &clientCaCertificates, _clientCertPassword);
 }
 
 } // namespace OCC

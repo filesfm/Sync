@@ -32,9 +32,8 @@ public:
         : HttpCredentials()
     {
     }
-    HttpCredentialsGui(const QString &user, const QString &password,
-            const QByteArray &clientCertBundle, const QByteArray &clientCertPassword)
-        : HttpCredentials(user, password, clientCertBundle, clientCertPassword)
+    HttpCredentialsGui(const QString &user, const QString &password)
+        : HttpCredentials(user, password)
     {
     }
 

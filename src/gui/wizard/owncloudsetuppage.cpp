@@ -85,9 +85,6 @@ OwncloudSetupPage::OwncloudSetupPage(QWidget *parent)
     slotUrlChanged(QLatin1String("")); // don't jitter UI
     connect(_ui.leUrl, &QLineEdit::textChanged, this, &OwncloudSetupPage::slotUrlChanged);
     connect(_ui.leUrl, &QLineEdit::editingFinished, this, &OwncloudSetupPage::slotUrlEditFinished);
-
-    addCertDial = new AddCertificateDialog(this);
-    connect(addCertDial, &QDialog::accepted, this, &OwncloudSetupPage::slotCertificateAccepted);
 }
 
 void OwncloudSetupPage::setLogo()
@@ -301,9 +298,6 @@ void OwncloudSetupPage::setErrorString(const QString &err, bool retryHTTPonly)
                     // skip ahead to next page, since the user would expect us to retry automatically
                     wizard()->next();
                 } break;
-                case OwncloudConnectionMethodDialog::Client_Side_TLS:
-                    addCertDial->show();
-                    break;
                 case OwncloudConnectionMethodDialog::Closed:
                 case OwncloudConnectionMethodDialog::Back:
                 default:
@@ -338,32 +332,6 @@ void OwncloudSetupPage::stopSpinner()
 QString subjectInfoHelper(const QSslCertificate &cert, const QByteArray &qa)
 {
     return cert.subjectInfo(qa).join(QLatin1Char('/'));
-}
-
-//called during the validation of the client certificate.
-void OwncloudSetupPage::slotCertificateAccepted()
-{
-    QFile certFile(addCertDial->getCertificatePath());
-    certFile.open(QFile::ReadOnly);
-    QByteArray certData = certFile.readAll();
-    QByteArray certPassword = addCertDial->getCertificatePasswd().toLocal8Bit();
-
-    QBuffer certDataBuffer(&certData);
-    certDataBuffer.open(QIODevice::ReadOnly);
-    if (QSslCertificate::importPkcs12(&certDataBuffer,
-            &_ocWizard->_clientSslKey, &_ocWizard->_clientSslCertificate,
-            &_ocWizard->_clientSslCaCertificates, certPassword)) {
-        _ocWizard->_clientCertBundle = certData;
-        _ocWizard->_clientCertPassword = certPassword;
-
-        addCertDial->reinit(); // FIXME: Why not just have this only created on use?
-
-        // The extracted SSL key and cert gets added to the QSslConfiguration in checkServer()
-        validatePage();
-    } else {
-        addCertDial->showErrorMessage(tr("Could not load certificate. Maybe wrong password?"));
-        addCertDial->show();
-    }
 }
 
 OwncloudSetupPage::~OwncloudSetupPage() = default;

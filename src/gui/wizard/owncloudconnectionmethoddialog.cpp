@@ -25,7 +25,6 @@ OwncloudConnectionMethodDialog::OwncloudConnectionMethodDialog(QWidget *parent)
     ui->setupUi(this);
 
     connect(ui->btnNoTLS, &QAbstractButton::clicked, this, &OwncloudConnectionMethodDialog::returnNoTLS);
-    connect(ui->btnClientSideTLS, &QAbstractButton::clicked, this, &OwncloudConnectionMethodDialog::returnClientSideTLS);
     connect(ui->btnBack, &QAbstractButton::clicked, this, &OwncloudConnectionMethodDialog::returnBack);
 }
 
@@ -38,11 +37,6 @@ void OwncloudConnectionMethodDialog::setUrl(const QUrl &url)
 void OwncloudConnectionMethodDialog::returnNoTLS()
 {
     done(No_TLS);
-}
-
-void OwncloudConnectionMethodDialog::returnClientSideTLS()
-{
-    done(Client_Side_TLS);
 }
 
 void OwncloudConnectionMethodDialog::returnBack()

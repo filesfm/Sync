@@ -21,7 +21,6 @@
 #include "wizard/owncloudwizardcommon.h"
 #include "wizard/owncloudwizard.h"
 
-#include "../addcertificatedialog.h"
 #include "wizard/owncloudconnectionmethoddialog.h"
 
 #include "ui_owncloudsetupnocredspage.h"
@@ -61,7 +60,6 @@ public slots:
     void setErrorString(const QString &, bool retryHTTPonly);
     void startSpinner();
     void stopSpinner();
-    void slotCertificateAccepted();
     void slotStyleChanged();
 
 protected slots:
@@ -88,7 +86,6 @@ private:
 
     QProgressIndicator *_progressIndi;
     OwncloudWizard *_ocWizard;
-    AddCertificateDialog *addCertDial = nullptr;
 };
 
 } // namespace OCC

@@ -29,6 +29,7 @@ namespace {
     const char clientCertificatePEMC[] = "_clientCertificatePEM";
     const char clientKeyPEMC[] = "_clientKeyPEM";
     const char clientCaCertificatePEMC[] = "_clientCaCertificatePEM";
+    constexpr int clientCaCertificatesMaxCount = 10;
 } // ns
 
 class WebFlowCredentialsAccessManager : public AccessManager
@@ -49,20 +50,6 @@ protected:
                 QByteArray credHash = QByteArray(_cred->user().toUtf8() + ":" + _cred->password().toUtf8()).toBase64();
                 req.setRawHeader("Authorization", "Basic " + credHash);
             }
-        }
-
-        if (_cred && !_cred->_clientSslKey.isNull() && !_cred->_clientSslCertificate.isNull()) {
-            // SSL configuration
-            QSslConfiguration sslConfiguration = req.sslConfiguration();
-            sslConfiguration.setLocalCertificate(_cred->_clientSslCertificate);
-            sslConfiguration.setPrivateKey(_cred->_clientSslKey);
-
-            // Merge client side CA with system CA
-            auto ca = sslConfiguration.systemCaCertificates();
-            ca.append(_cred->_clientSslCaCertificates);
-            sslConfiguration.setCaCertificates(ca);
-
-            req.setSslConfiguration(sslConfiguration);
         }
 
         return AccessManager::createRequest(op, req, outgoingData);
@@ -86,12 +73,9 @@ static void addSettingsToJob(Account *account, QKeychain::Job *job)
 
 WebFlowCredentials::WebFlowCredentials() = default;
 
-WebFlowCredentials::WebFlowCredentials(const QString &user, const QString &password, const QSslCertificate &certificate, const QSslKey &key, const QList<QSslCertificate> &caCertificates)
+WebFlowCredentials::WebFlowCredentials(const QString &user, const QString &password)
     : _user(user)
     , _password(password)
-    , _clientSslKey(key)
-    , _clientSslCertificate(certificate)
-    , _clientSslCaCertificates(caCertificates)
     , _ready(true)
     , _credentialsValid(true)
 {
@@ -212,100 +196,6 @@ void WebFlowCredentials::persist() {
     _account->setCredentialSetting(userC, _user);
     emit _account->wantsAccountSaved(_account->sharedFromThis());
 
-    // write cert if there is one
-    if (!_clientSslCertificate.isNull()) {
-        auto job = new KeychainChunk::WriteJob(_account,
-                                               _user + clientCertificatePEMC,
-                                               _clientSslCertificate.toPem(),
-                                               this);
-        connect(job, &KeychainChunk::WriteJob::finished, this, &WebFlowCredentials::slotWriteClientCertPEMJobDone);
-        job->start();
-    } else {
-        // no cert, just write credentials
-        slotWriteClientCertPEMJobDone(nullptr);
-    }
-}
-
-void WebFlowCredentials::slotWriteClientCertPEMJobDone(KeychainChunk::WriteJob *writeJob)
-{
-    Q_UNUSED(writeJob)
-    // write ssl key if there is one
-    if (!_clientSslKey.isNull()) {
-        auto job = new KeychainChunk::WriteJob(_account,
-                                               _user + clientKeyPEMC,
-                                               _clientSslKey.toPem(),
-                                               this);
-        connect(job, &KeychainChunk::WriteJob::finished, this, &WebFlowCredentials::slotWriteClientKeyPEMJobDone);
-        job->start();
-    } else {
-        // no key, just write credentials
-        slotWriteClientKeyPEMJobDone(nullptr);
-    }
-}
-
-void WebFlowCredentials::writeSingleClientCaCertPEM()
-{
-    // write a ca cert if there is any in the queue
-    if (!_clientSslCaCertificatesWriteQueue.isEmpty()) {
-        // grab and remove the first cert from the queue
-        auto cert = _clientSslCaCertificatesWriteQueue.dequeue();
-
-        auto index = (_clientSslCaCertificates.count() - _clientSslCaCertificatesWriteQueue.count()) - 1;
-
-        // keep the limit
-        if (index > (_clientSslCaCertificatesMaxCount - 1)) {
-            qCWarning(lcWebFlowCredentials) << "Maximum client CA cert count exceeded while writing slot" << QString::number(index) << "cutting off after" << QString::number(_clientSslCaCertificatesMaxCount) << "certs";
-
-            _clientSslCaCertificatesWriteQueue.clear();
-
-            slotWriteClientCaCertsPEMJobDone(nullptr);
-            return;
-        }
-
-        auto job = new KeychainChunk::WriteJob(_account,
-                                               _user + clientCaCertificatePEMC + QString::number(index),
-                                               cert.toPem(),
-                                               this);
-        connect(job, &KeychainChunk::WriteJob::finished, this, &WebFlowCredentials::slotWriteClientCaCertsPEMJobDone);
-        job->start();
-    } else {
-        slotWriteClientCaCertsPEMJobDone(nullptr);
-    }
-}
-
-void WebFlowCredentials::slotWriteClientKeyPEMJobDone(KeychainChunk::WriteJob *writeJob)
-{
-    Q_UNUSED(writeJob)
-    _clientSslCaCertificatesWriteQueue.clear();
-
-    // write ca certs if there are any
-    if (!_clientSslCaCertificates.isEmpty()) {
-        // queue the certs to avoid trouble on Windows (Workaround for CredWriteW used by QtKeychain)
-        _clientSslCaCertificatesWriteQueue.append(_clientSslCaCertificates);
-
-        // first ca cert
-        writeSingleClientCaCertPEM();
-    } else {
-        slotWriteClientCaCertsPEMJobDone(nullptr);
-    }
-}
-
-void WebFlowCredentials::slotWriteClientCaCertsPEMJobDone(KeychainChunk::WriteJob *writeJob)
-{
-    // errors / next ca cert?
-    if (writeJob && !_clientSslCaCertificates.isEmpty()) {
-        if (writeJob->error() != NoError) {
-            qCWarning(lcWebFlowCredentials) << "Error while writing client CA cert" << writeJob->errorString();
-        }
-
-        if (!_clientSslCaCertificatesWriteQueue.isEmpty()) {
-            // next ca cert
-            writeSingleClientCaCertPEM();
-            return;
-        }
-    }
-
-    // done storing ca certs, time for the password
     auto job = new WritePasswordJob(Theme::instance()->appName(), this);
 #if defined(KEYCHAINCHUNK_ENABLE_INSECURE_FALLBACK)
     addSettingsToJob(_account, job);
@@ -406,100 +296,6 @@ void WebFlowCredentials::slotFinished(QNetworkReply *reply) {
 }
 
 void WebFlowCredentials::fetchFromKeychainHelper() {
-    // Read client cert from keychain
-    auto job = new KeychainChunk::ReadJob(_account,
-                                          _user + clientCertificatePEMC,
-                                          _keychainMigration,
-                                          this);
-    connect(job, &KeychainChunk::ReadJob::finished, this, &WebFlowCredentials::slotReadClientCertPEMJobDone);
-    job->start();
-}
-
-void WebFlowCredentials::slotReadClientCertPEMJobDone(KeychainChunk::ReadJob *readJob)
-{
-    // Store PEM in memory
-    if (readJob->error() == NoError && readJob->binaryData().length() > 0) {
-        QList<QSslCertificate> sslCertificateList = QSslCertificate::fromData(readJob->binaryData(), QSsl::Pem);
-        if (sslCertificateList.length() >= 1) {
-            _clientSslCertificate = sslCertificateList.at(0);
-        }
-    }
-
-    // Load key too
-    auto job = new KeychainChunk::ReadJob(_account,
-                                          _user + clientKeyPEMC,
-                                          _keychainMigration,
-                                          this);
-    connect(job, &KeychainChunk::ReadJob::finished, this, &WebFlowCredentials::slotReadClientKeyPEMJobDone);
-    job->start();
-}
-
-void WebFlowCredentials::slotReadClientKeyPEMJobDone(KeychainChunk::ReadJob *readJob)
-{
-    // Store key in memory
-    if (readJob->error() == NoError && readJob->binaryData().length() > 0) {
-        QByteArray clientKeyPEM = readJob->binaryData();
-        // FIXME Unfortunately Qt has a bug and we can't just use QSsl::Opaque to let it
-        // load whatever we have. So we try until it works.
-        _clientSslKey = QSslKey(clientKeyPEM, QSsl::Rsa);
-        if (_clientSslKey.isNull()) {
-            _clientSslKey = QSslKey(clientKeyPEM, QSsl::Dsa);
-        }
-        if (_clientSslKey.isNull()) {
-            _clientSslKey = QSslKey(clientKeyPEM, QSsl::Ec);
-        }
-        if (_clientSslKey.isNull()) {
-            qCWarning(lcWebFlowCredentials) << "Could not load SSL key into Qt!";
-        }
-        clientKeyPEM.clear();
-    } else {
-        qCWarning(lcWebFlowCredentials) << "Unable to read client key" << readJob->errorString();
-    }
-
-    // Start fetching client CA certs
-    _clientSslCaCertificates.clear();
-
-    readSingleClientCaCertPEM();
-}
-
-void WebFlowCredentials::readSingleClientCaCertPEM()
-{
-    // try to fetch a client ca cert
-    if (_clientSslCaCertificates.count() < _clientSslCaCertificatesMaxCount) {
-        auto job = new KeychainChunk::ReadJob(_account,
-                                              _user + clientCaCertificatePEMC + QString::number(_clientSslCaCertificates.count()),
-                                              _keychainMigration,
-                                              this);
-        connect(job, &KeychainChunk::ReadJob::finished, this, &WebFlowCredentials::slotReadClientCaCertsPEMJobDone);
-        job->start();
-    } else {
-        qCWarning(lcWebFlowCredentials) << "Maximum client CA cert count exceeded while reading, ignoring after" << _clientSslCaCertificatesMaxCount;
-
-        slotReadClientCaCertsPEMJobDone(nullptr);
-    }
-}
-
-void WebFlowCredentials::slotReadClientCaCertsPEMJobDone(KeychainChunk::ReadJob *readJob) {
-    // Store cert in memory
-    if (readJob) {
-        if (readJob->error() == NoError && readJob->binaryData().length() > 0) {
-            QList<QSslCertificate> sslCertificateList = QSslCertificate::fromData(readJob->binaryData(), QSsl::Pem);
-            if (sslCertificateList.length() >= 1) {
-                _clientSslCaCertificates.append(sslCertificateList.at(0));
-            }
-
-            // try next cert
-            readSingleClientCaCertPEM();
-            return;
-        } else {
-            if (readJob->error() != QKeychain::Error::EntryNotFound ||
-                ((readJob->error() == QKeychain::Error::EntryNotFound) && _clientSslCaCertificates.count() == 0)) {
-                qCWarning(lcWebFlowCredentials) << "Unable to read client CA cert slot" << QString::number(_clientSslCaCertificates.count()) << readJob->errorString();
-            }
-        }
-    }
-
-    // Now fetch the actual server password
     const QString kck = keychainKey(
         _account->url().toString(),
         _user,
@@ -543,7 +339,7 @@ void WebFlowCredentials::slotReadPasswordJobDone(Job *incomingJob) {
     if (_keychainMigration && _ready) {
         _keychainMigration = false;
         persist();
-        deleteKeychainEntries(true); // true: delete old entries
+        deleteKeychainEntries(true); // true => delete old entries
         qCInfo(lcWebFlowCredentials) << "Migrated old keychain entries";
     }
 }
@@ -556,31 +352,11 @@ void WebFlowCredentials::deleteKeychainEntries(bool oldKeychainEntries) {
 
     startDeleteJob(_user);
 
-    /* IMPORTANT - remove later - FIXME MS@2019-12-07 -->
-      * TODO: For "Log out" & "Remove account": Remove client CA certs and KEY!
-      *
-      *       Disabled as long as selecting another cert is not supported by the UI.
-      *
-      *       Being able to specify a new certificate is important anyway: expiry etc.
-      *
-      *       We introduce this dirty hack here, to allow deleting them upon Remote Wipe.
-     */
-    if(_account->isRemoteWipeRequested_HACK()) {
-    // <-- FIXME MS@2019-12-07
-
-        // Also delete key / cert sub-chunks (KeychainChunk takes care of the Windows workaround)
-        // The first chunk (0) has no suffix, to stay compatible with older versions and non-Windows
-        startDeleteJob(_user + clientKeyPEMC);
-        startDeleteJob(_user + clientCertificatePEMC);
-
-        // CA cert slots
-        for (auto i = 0; i < _clientSslCaCertificates.count(); i++) {
-            startDeleteJob(_user + clientCaCertificatePEMC + QString::number(i));
-        }
-
-    // FIXME MS@2019-12-07 -->
+    startDeleteJob(_user + clientKeyPEMC);
+    startDeleteJob(_user + clientCertificatePEMC);
+    for (auto i = 0; i < clientCaCertificatesMaxCount; i++) {
+        startDeleteJob(_user + clientCaCertificatePEMC + QString::number(i));
     }
-    // <-- FIXME MS@2019-12-07
 }
 
 } // namespace OCC

@@ -40,7 +40,6 @@ public:
     enum {
         Closed = 0,
         No_TLS,
-        Client_Side_TLS,
         Back
     };
 
@@ -49,7 +48,6 @@ public:
 
 public slots:
     void returnNoTLS();
-    void returnClientSideTLS();
     void returnBack();
 
 private:

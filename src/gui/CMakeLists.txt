@@ -29,7 +29,6 @@ set(client_UI_SRCS
     networksettings.ui
     settingsdialog.ui
     sslerrordialog.ui
-    addcertificatedialog.ui
     passwordinputdialog.ui
     proxyauthdialog.ui
     mnemonicdialog.ui
@@ -142,8 +141,6 @@ set(client_SRCS
     vfsdownloaderrordialog.cpp
     accountstate.h
     accountstate.cpp
-    addcertificatedialog.h
-    addcertificatedialog.cpp
     authenticationdialog.h
     authenticationdialog.cpp
     proxyauthhandler.h
