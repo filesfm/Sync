@@ -1,0 +1,50 @@
+name: CI advisor
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: CI run ID to analyze. Leave blank for the latest completed CI run on main.
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  advise:
+    name: Analyze CI run
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Collect CI logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: python3 .github/scripts/ci_advisor_collect.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" --out ci-advisor/input.md
+
+      - name: Analyze with Claude Code
+        uses: anthropics/claude-code-action@5c2a88417d68aa8811c20106933939737430155d # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: Follow the instructions in .github/scripts/ci_advisor_prompt.md.
+          claude_args: --allowedTools "Read,Write" --max-turns 15
+
+      - name: Post report
+        if: ${{ hashFiles('ci-advisor/report.md') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh issue create --title "CI advisor report (run ${{ github.run_id }})" --body-file ci-advisor/report.md
