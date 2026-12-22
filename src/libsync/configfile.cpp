@@ -459,6 +459,10 @@ void removeUpdaterArtifact(const QString &path)
         return;
     }
 
+    if (path == QString::fromLocal8Bit(qgetenv("APPIMAGE"))) {
+        return;
+    }
+
     if (QFile::remove(path)) {
         qCInfo(lcConfigFile) << "Removed leftover updater file:" << path;
     } else {

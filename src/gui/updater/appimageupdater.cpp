@@ -127,7 +127,7 @@ void AppImageUpdater::versionInfoArrived(const UpdateInfo &info)
         return;
     }
 #else
-    _targetFile = appImageInfo.absolutePath() + QLatin1String("/files_fm_sync-") + info.version() + QLatin1String(".AppImage");
+    _targetFile = appImageInfo.absolutePath() + QLatin1String("/files_fm_sync-") + info.versionString() + QLatin1String(".AppImage");
 
     if (QFile::exists(_targetFile)) {
         setDownloadState(DownloadComplete);
