@@ -186,6 +186,8 @@ set(libsync_SRCS
     chronoelapsedtimer.cpp
     hydrationjob.h
     hydrationjob.cpp
+    temporarypinmanager.h
+    temporarypinmanager.cpp
 )
 
 if (WIN32)

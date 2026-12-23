@@ -51,6 +51,7 @@ NCClientInterface::ContextMenuInfo NCClientInterface::FetchInfo(const std::wstri
     constexpr auto noReplyTimeout = 20;
     constexpr auto replyTimeout = 200;
     bool receivedReplyFromDesktopClient = false;
+    std::wstring currentGroup;
     while ((!receivedReplyFromDesktopClient && sleptCount < noReplyTimeout) || (receivedReplyFromDesktopClient && sleptCount < replyTimeout)) {
         if (socket.ReadLine(&response)) {
             if (StringUtil::begins_with(response, wstring(L"REGISTER_PATH:"))) {
@@ -67,7 +68,11 @@ NCClientInterface::ContextMenuInfo NCClientInterface::FetchInfo(const std::wstri
                 wstring commandName, flags, title;
                 if (!StringUtil::extractChunks(response, commandName, flags, title))
                     continue;
-                info.menuItems.push_back({ commandName, flags, title });
+                info.menuItems.push_back({ commandName, flags, title, currentGroup });
+            } else if (StringUtil::begins_with(response, wstring(L"SUBMENU_BEGIN:"))) {
+                currentGroup = response.substr(std::wstring(L"SUBMENU_BEGIN:").size());
+            } else if (StringUtil::begins_with(response, wstring(L"SUBMENU_END"))) {
+                currentGroup.clear();
             } else if (StringUtil::begins_with(response, wstring(L"GET_MENU_ITEMS:BEGIN"))) {
                 receivedReplyFromDesktopClient = true;
                 continue;

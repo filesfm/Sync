@@ -90,6 +90,11 @@ FolderMan::FolderMan(QObject *parent)
         this, &FolderMan::slotScheduleFolderByTime);
     _timeScheduler.start();
 
+    _temporaryPinTimer.setInterval(60 * 1000);
+    connect(&_temporaryPinTimer, &QTimer::timeout, this, &FolderMan::processTemporaryPins);
+    _temporaryPinTimer.start();
+    QTimer::singleShot(5000, this, &FolderMan::processTemporaryPins);
+
     connect(AccountManager::instance(), &AccountManager::removeAccountFolders,
         this, &FolderMan::slotRemoveFoldersForAccount);
 
@@ -113,6 +118,18 @@ FolderMan::FolderMan(QObject *parent)
 FolderMan *FolderMan::instance()
 {
     return _instance;
+}
+
+void FolderMan::processTemporaryPins()
+{
+    for (auto *folder : std::as_const(_folderMap)) {
+        if (!folder->virtualFilesEnabled()) {
+            continue;
+        }
+        if (folder->temporaryPins().processExpired()) {
+            folder->scheduleThisFolderSoon();
+        }
+    }
 }
 
 void FolderMan::resetInstance()

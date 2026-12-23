@@ -389,6 +389,20 @@ public:
      */
     PinStateInterface internalPinStates();
 
+    struct TemporaryPinRecord
+    {
+        QByteArray path;
+        QByteArray fileId;
+        qint64 createdAt = 0;
+        qint64 expiresAt = 0;
+        bool releasing = false;
+    };
+
+    /** Storage for temporary offline pins. Paths are relative to the sync root, without trailing slash. */
+    [[nodiscard]] bool setTemporaryPin(const TemporaryPinRecord &record);
+    [[nodiscard]] bool deleteTemporaryPin(const QByteArray &path);
+    [[nodiscard]] Optional<QVector<TemporaryPinRecord>> temporaryPins();
+
     /** True if this folder's local metadata table had no records when the
      *  db connection was (re-)established, i.e. no sync has completed/progressed
      *  yet. Used to detect an in-progress initial sync. */

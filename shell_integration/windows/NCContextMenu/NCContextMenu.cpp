@@ -155,26 +155,46 @@ IFACEMETHODIMP NCContextMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu, UINT
     }
     InsertSeperator(hMenu, indexMenu++);
 
-    UINT indexSubMenu = 0;
-    for (auto &item : m_info.menuItems) {
-        bool disabled = item.flags.find(L'd') != std::string::npos;
+    HMENU groupMenu = nullptr;
+    std::wstring currentGroup;
+    for (UINT index = 0; index < m_info.menuItems.size(); ++index) {
+        auto &item = m_info.menuItems[index];
+
+        if (item.group != currentGroup) {
+            currentGroup = item.group;
+            groupMenu = nullptr;
+            if (!currentGroup.empty()) {
+                groupMenu = CreateMenu();
+
+                MENUITEMINFO groupInfo = { sizeof(groupInfo) };
+                groupInfo.fMask = MIIM_SUBMENU | MIIM_FTYPE | MIIM_STRING;
+                groupInfo.hSubMenu = groupMenu;
+                groupInfo.fType = MFT_STRING;
+                groupInfo.dwTypeData = &currentGroup[0];
+
+                if (!InsertMenuItem(hSubmenu, GetMenuItemCount(hSubmenu), true, &groupInfo))
+                    return HRESULT_FROM_WIN32(GetLastError());
+            }
+        }
+
+        HMENU target = groupMenu ? groupMenu : hSubmenu;
+        bool disabled = item.flags.find(L'd') != std::wstring::npos;
 
         MENUITEMINFO mii = { sizeof(mii) };
         mii.fMask = MIIM_ID | MIIM_FTYPE | MIIM_STRING | MIIM_STATE;
-        mii.wID = idCmdFirst + indexSubMenu;
+        mii.wID = idCmdFirst + index;
         mii.fType = MFT_STRING;
         mii.dwTypeData = &item.title[0];
         mii.fState = disabled ? MFS_DISABLED : MFS_ENABLED;
 
-        if (!InsertMenuItem(hSubmenu, indexSubMenu, true, &mii))
+        if (!InsertMenuItem(target, GetMenuItemCount(target), true, &mii))
             return HRESULT_FROM_WIN32(GetLastError());
-        indexSubMenu++;
     }
 
     // Return an HRESULT value with the severity set to SEVERITY_SUCCESS. 
     // Set the code value to the offset of the largest command identifier 
     // that was assigned, plus one (1).
-    return MAKE_HRESULT(SEVERITY_SUCCESS, 0, USHORT(indexSubMenu));
+    return MAKE_HRESULT(SEVERITY_SUCCESS, 0, USHORT(m_info.menuItems.size()));
 }
 
 IFACEMETHODIMP NCContextMenu::InvokeCommand(LPCMINVOKECOMMANDINFO pici)

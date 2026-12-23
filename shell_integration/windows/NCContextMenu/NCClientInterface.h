@@ -48,7 +48,7 @@ public:
         std::wstring contextMenuTitle;
         struct MenuItem
         {
-            std::wstring command, flags, title;
+            std::wstring command, flags, title, group;
         };
         std::vector<MenuItem> menuItems;
     };

@@ -54,6 +54,14 @@
 #include <QAction>
 #include <QVBoxLayout>
 #include <QTreeView>
+#include <QTreeWidget>
+#include <QGroupBox>
+#include <QPushButton>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+#include <QLocale>
+#include <QDateTime>
+#include "keepofflinedialog.h"
 #include <QKeySequence>
 #include <QIcon>
 #include <QVariant>
@@ -189,6 +197,7 @@ AccountSettings::AccountSettings(AccountState *accountState, QWidget *parent)
     , _userInfo(accountState, false, true)
 {
     _ui->setupUi(this);
+    setupTemporaryPinsUi();
 
     _model->setAccountState(_accountState);
     _model->setParent(this);
@@ -1195,6 +1204,130 @@ void AccountSettings::slotSetCurrentFolderAvailability(PinState state)
     // similar to socket api: sets pin state recursively and sync
     folder->setRootPinState(state);
     folder->scheduleThisFolderSoon();
+}
+
+void AccountSettings::setupTemporaryPinsUi()
+{
+    _temporaryPinsGroup = new QGroupBox(tr("Temporary offline pins"), this);
+    _temporaryPinsList = new QTreeWidget(_temporaryPinsGroup);
+    _temporaryPinsList->setHeaderLabels({tr("Path"), tr("Folder"), tr("Expires"), tr("Status")});
+    _temporaryPinsList->setRootIsDecorated(false);
+    _temporaryPinsList->setSelectionMode(QAbstractItemView::SingleSelection);
+
+    _temporaryPinsExtend = new QPushButton(tr("Extend …"), _temporaryPinsGroup);
+    _temporaryPinsRemove = new QPushButton(tr("Remove"), _temporaryPinsGroup);
+    _temporaryPinsExtend->setEnabled(false);
+    _temporaryPinsRemove->setEnabled(false);
+
+    auto buttons = new QHBoxLayout;
+    buttons->addStretch();
+    buttons->addWidget(_temporaryPinsExtend);
+    buttons->addWidget(_temporaryPinsRemove);
+
+    auto layout = new QVBoxLayout(_temporaryPinsGroup);
+    layout->addWidget(_temporaryPinsList);
+    layout->addLayout(buttons);
+
+    _ui->gridLayout->addWidget(_temporaryPinsGroup, _ui->gridLayout->rowCount(), 0, 1, _ui->gridLayout->columnCount());
+
+    connect(_temporaryPinsList, &QTreeWidget::itemSelectionChanged, this, [this] {
+        const bool hasSelection = !_temporaryPinsList->selectedItems().isEmpty();
+        _temporaryPinsExtend->setEnabled(hasSelection);
+        _temporaryPinsRemove->setEnabled(hasSelection);
+    });
+    connect(_temporaryPinsExtend, &QPushButton::clicked, this, &AccountSettings::slotExtendSelectedTemporaryPin);
+    connect(_temporaryPinsRemove, &QPushButton::clicked, this, &AccountSettings::slotRemoveSelectedTemporaryPin);
+
+    _temporaryPinsRefresh.setInterval(30 * 1000);
+    connect(&_temporaryPinsRefresh, &QTimer::timeout, this, &AccountSettings::refreshTemporaryPins);
+    _temporaryPinsRefresh.start();
+
+    refreshTemporaryPins();
+}
+
+void AccountSettings::refreshTemporaryPins()
+{
+    _temporaryPinsList->clear();
+    const auto now = QDateTime::currentDateTimeUtc();
+    const auto folderMan = FolderMan::instance();
+    if (!folderMan) {
+        return;
+    }
+
+    for (auto *folder : std::as_const(folderMan->map())) {
+        if (folder->accountState() != _accountState || !folder->virtualFilesEnabled()) {
+            continue;
+        }
+
+        for (const auto &entry : folder->temporaryPins().entries()) {
+            const auto expiresLocal = entry.expiresAt.toLocalTime();
+            QString status;
+            if (entry.releasing) {
+                status = tr("Freeing space when possible");
+            } else if (entry.expiresAt <= now) {
+                status = tr("Expired, waiting to be freed");
+            } else {
+                status = tr("Kept offline");
+            }
+
+            auto item = new QTreeWidgetItem(_temporaryPinsList, {entry.path, folder->alias(), QLocale().toString(expiresLocal, QLocale::ShortFormat), status});
+            item->setData(0, Qt::UserRole, folder->alias());
+        }
+    }
+
+    _temporaryPinsList->resizeColumnToContents(0);
+    _temporaryPinsList->resizeColumnToContents(1);
+    _temporaryPinsList->resizeColumnToContents(2);
+    _temporaryPinsExtend->setEnabled(false);
+    _temporaryPinsRemove->setEnabled(false);
+}
+
+void AccountSettings::slotExtendSelectedTemporaryPin()
+{
+    const auto selected = _temporaryPinsList->selectedItems();
+    if (selected.isEmpty()) {
+        return;
+    }
+    const auto folder = FolderMan::instance()->folder(selected.first()->data(0, Qt::UserRole).toString());
+    const auto path = selected.first()->text(0);
+    if (!folder) {
+        return;
+    }
+
+    KeepOfflineDialog dialog(tr("Extend offline pin"), tr("Keep %1 available offline for another:").arg(path), this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    const auto expiresAt = QDateTime::currentDateTimeUtc().addSecs(dialog.durationSeconds());
+    auto pins = folder->temporaryPins();
+    const bool ok = pins.hasEntry(path) ? pins.extend(path, expiresAt) : pins.pin(path, expiresAt);
+    if (!ok) {
+        qCWarning(lcAccountSettings) << "Could not extend temporary pin of" << path;
+    }
+    folder->schedulePathForLocalDiscovery(path);
+    folder->scheduleThisFolderSoon();
+    refreshTemporaryPins();
+}
+
+void AccountSettings::slotRemoveSelectedTemporaryPin()
+{
+    const auto selected = _temporaryPinsList->selectedItems();
+    if (selected.isEmpty()) {
+        return;
+    }
+    const auto folder = FolderMan::instance()->folder(selected.first()->data(0, Qt::UserRole).toString());
+    const auto path = selected.first()->text(0);
+    if (!folder) {
+        return;
+    }
+
+    if (!folder->temporaryPins().remove(path)) {
+        qCWarning(lcAccountSettings) << "Could not remove temporary pin of" << path;
+    }
+    folder->schedulePathForLocalDiscovery(path);
+    folder->scheduleThisFolderSoon();
+    refreshTemporaryPins();
 }
 
 void AccountSettings::slotSetSubFolderAvailability(Folder *folder, const QString &path, PinState state)

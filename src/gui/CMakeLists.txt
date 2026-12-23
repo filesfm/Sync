@@ -88,6 +88,8 @@ set(client_SRCS
     folderwatcher.cpp
     folderwizard.h
     folderwizard.cpp
+    keepofflinedialog.h
+    keepofflinedialog.cpp
     generalsettings.h
     generalsettings.cpp
     legalnotice.h

@@ -126,6 +126,16 @@ private:
     Q_INVOKABLE void command_OPEN_PRIVATE_LINK(const QString &localFile, OCC::SocketListener *listener);
     Q_INVOKABLE void command_MAKE_AVAILABLE_LOCALLY(const QString &filesArg, OCC::SocketListener *listener);
     Q_INVOKABLE void command_MAKE_ONLINE_ONLY(const QString &filesArg, OCC::SocketListener *listener);
+    void keepOfflineFor(const QString &filesArg, qint64 seconds);
+    void extendOfflinePinFor(const QString &filesArg, qint64 seconds);
+    Q_INVOKABLE void command_KEEP_OFFLINE_1H(const QString &filesArg, OCC::SocketListener *listener);
+    Q_INVOKABLE void command_KEEP_OFFLINE_24H(const QString &filesArg, OCC::SocketListener *listener);
+    Q_INVOKABLE void command_KEEP_OFFLINE_7D(const QString &filesArg, OCC::SocketListener *listener);
+    Q_INVOKABLE void command_KEEP_OFFLINE_30D(const QString &filesArg, OCC::SocketListener *listener);
+    void promptOfflinePinDuration(const QString &filesArg, const QString &title, const QString &question, bool extend);
+    Q_INVOKABLE void command_KEEP_OFFLINE_CUSTOM(const QString &filesArg, OCC::SocketListener *listener);
+    Q_INVOKABLE void command_EXTEND_OFFLINE_PIN(const QString &filesArg, OCC::SocketListener *listener);
+    Q_INVOKABLE void command_REMOVE_OFFLINE_PIN(const QString &filesArg, OCC::SocketListener *listener);
     Q_INVOKABLE void command_RESOLVE_CONFLICT(const QString &localFile, OCC::SocketListener *listener);
     Q_INVOKABLE void command_DELETE_ITEM(const QString &localFile, OCC::SocketListener *listener);
     Q_INVOKABLE void command_MOVE_ITEM(const QString &localFile, OCC::SocketListener *listener);

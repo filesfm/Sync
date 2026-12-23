@@ -40,6 +40,7 @@
 #include "capabilities.h"
 #include "common/asserts.h"
 #include "guiutility.h"
+#include "keepofflinedialog.h"
 #ifndef OWNCLOUD_TEST
 #include "sharemanager.h"
 #endif
@@ -51,6 +52,8 @@
 #include <QMetaMethod>
 #include <QMetaObject>
 #include <QStringList>
+#include <QDateTime>
+#include <QCoreApplication>
 #include <QScopedPointer>
 #include <QFile>
 #include <QDir>
@@ -98,6 +101,18 @@ namespace {
 const QLatin1Char RecordSeparator()
 {
     return QLatin1Char('\x1e');
+}
+
+QString remainingOfflineText(const QDateTime &expiresAt)
+{
+    const auto seconds = QDateTime::currentDateTimeUtc().secsTo(expiresAt);
+    if (seconds < 3600) {
+        return QCoreApplication::translate("SocketApi", "Less than 1 hour left");
+    }
+    if (seconds < 24 * 3600) {
+        return QCoreApplication::translate("SocketApi", "%n hour(s) left", nullptr, seconds / 3600);
+    }
+    return QCoreApplication::translate("SocketApi", "%n day(s) left", nullptr, seconds / (24 * 3600));
 }
 
 QStringList split(const QString &data)
@@ -979,6 +994,115 @@ void SocketApi::command_MAKE_ONLINE_ONLY(const QString &filesArg, SocketListener
     }
 }
 
+void SocketApi::keepOfflineFor(const QString &filesArg, qint64 seconds)
+{
+    const QStringList files = split(filesArg);
+    const auto expiresAt = QDateTime::currentDateTimeUtc().addSecs(seconds);
+
+    for (const auto &file : files) {
+        auto data = FileData::get(file);
+        if (!data.folder || !data.folder->virtualFilesEnabled())
+            continue;
+
+        if (!data.folder->temporaryPins().pin(data.folderRelativePath, expiresAt)) {
+            qCWarning(lcSocketApi) << "Could not create temporary pin for" << data.folderRelativePath;
+            continue;
+        }
+
+        data.folder->schedulePathForLocalDiscovery(data.folderRelativePath);
+        data.folder->scheduleThisFolderSoon();
+    }
+}
+
+void SocketApi::command_KEEP_OFFLINE_1H(const QString &filesArg, SocketListener *)
+{
+    keepOfflineFor(filesArg, 60 * 60);
+}
+
+void SocketApi::command_KEEP_OFFLINE_24H(const QString &filesArg, SocketListener *)
+{
+    keepOfflineFor(filesArg, 24 * 60 * 60);
+}
+
+void SocketApi::command_KEEP_OFFLINE_7D(const QString &filesArg, SocketListener *)
+{
+    keepOfflineFor(filesArg, 7 * 24 * 60 * 60);
+}
+
+void SocketApi::command_KEEP_OFFLINE_30D(const QString &filesArg, SocketListener *)
+{
+    keepOfflineFor(filesArg, 30 * 24 * 60 * 60);
+}
+
+void SocketApi::promptOfflinePinDuration(const QString &filesArg, const QString &title, const QString &question, bool extend)
+{
+    auto dialog = new KeepOfflineDialog(title, question);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, filesArg, extend] {
+        const auto seconds = dialog->durationSeconds();
+        if (extend) {
+            extendOfflinePinFor(filesArg, seconds);
+        } else {
+            keepOfflineFor(filesArg, seconds);
+        }
+    });
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+}
+
+void SocketApi::command_KEEP_OFFLINE_CUSTOM(const QString &filesArg, SocketListener *)
+{
+    promptOfflinePinDuration(filesArg, tr("Keep offline"), tr("Keep the selected items available offline for:"), false);
+}
+
+void SocketApi::command_EXTEND_OFFLINE_PIN(const QString &filesArg, SocketListener *)
+{
+    promptOfflinePinDuration(filesArg, tr("Extend offline pin"), tr("Keep the selected items available offline for another:"), true);
+}
+
+void SocketApi::extendOfflinePinFor(const QString &filesArg, qint64 seconds)
+{
+    const QStringList files = split(filesArg);
+    const auto expiresAt = QDateTime::currentDateTimeUtc().addSecs(seconds);
+
+    for (const auto &file : files) {
+        auto data = FileData::get(file);
+        if (!data.folder || !data.folder->virtualFilesEnabled())
+            continue;
+
+        auto pins = data.folder->temporaryPins();
+        const bool ok = pins.hasEntry(data.folderRelativePath)
+            ? pins.extend(data.folderRelativePath, expiresAt)
+            : pins.pin(data.folderRelativePath, expiresAt);
+        if (!ok) {
+            qCWarning(lcSocketApi) << "Could not extend temporary pin for" << data.folderRelativePath;
+            continue;
+        }
+
+        data.folder->schedulePathForLocalDiscovery(data.folderRelativePath);
+        data.folder->scheduleThisFolderSoon();
+    }
+}
+
+void SocketApi::command_REMOVE_OFFLINE_PIN(const QString &filesArg, SocketListener *)
+{
+    const QStringList files = split(filesArg);
+
+    for (const auto &file : files) {
+        auto data = FileData::get(file);
+        if (!data.folder || !data.folder->virtualFilesEnabled())
+            continue;
+
+        if (!data.folder->temporaryPins().remove(data.folderRelativePath)) {
+            qCWarning(lcSocketApi) << "Could not remove temporary pin for" << data.folderRelativePath;
+        }
+
+        data.folder->schedulePathForLocalDiscovery(data.folderRelativePath);
+        data.folder->scheduleThisFolderSoon();
+    }
+}
+
 void SocketApi::copyUrlToClipboard(const QString &link)
 {
     setClipboardText(link);
@@ -1466,6 +1590,34 @@ void SocketApi::command_GET_MENU_ITEMS(const QString &argument, OCC::SocketListe
             case VfsItemAvailability::OnlineOnly:
                 makePinContextMenu(true, false);
                 break;
+            }
+
+            if (syncFolder->vfs().mode() != Vfs::Off) {
+                QDateTime activeExpiry;
+                for (const auto &file : files) {
+                    const auto relativePath = FileData::get(file).folderRelativePath;
+                    for (const auto &entry : syncFolder->temporaryPins().entries()) {
+                        if (entry.path == relativePath && !entry.releasing) {
+                            activeExpiry = entry.expiresAt;
+                        }
+                    }
+                }
+
+                listener->sendMessage(QLatin1String("SUBMENU_BEGIN:") + tr("Keep offline"));
+                if (activeExpiry.isValid()) {
+                    listener->sendMessage(QLatin1String("MENU_ITEM:CURRENT_TEMP_PIN:d:") + remainingOfflineText(activeExpiry));
+                    listener->sendMessage(QLatin1String("MENU_ITEM:EXTEND_OFFLINE_PIN::") + tr("Extend offline pin …"));
+                    listener->sendMessage(QLatin1String("MENU_ITEM:REMOVE_OFFLINE_PIN::") + tr("Remove offline pin"));
+                } else {
+                    const bool permanentlyAvailable = *combined == VfsItemAvailability::AlwaysLocal;
+                    const auto enabledFlag = permanentlyAvailable ? QLatin1String("d:") : QLatin1String(":");
+                    listener->sendMessage(QLatin1String("MENU_ITEM:KEEP_OFFLINE_1H:") + enabledFlag + tr("For 1 hour"));
+                    listener->sendMessage(QLatin1String("MENU_ITEM:KEEP_OFFLINE_24H:") + enabledFlag + tr("For 24 hours"));
+                    listener->sendMessage(QLatin1String("MENU_ITEM:KEEP_OFFLINE_7D:") + enabledFlag + tr("For 7 days"));
+                    listener->sendMessage(QLatin1String("MENU_ITEM:KEEP_OFFLINE_30D:") + enabledFlag + tr("For 30 days"));
+                    listener->sendMessage(QLatin1String("MENU_ITEM:KEEP_OFFLINE_CUSTOM:") + enabledFlag + tr("Custom …"));
+                }
+                listener->sendMessage(QStringLiteral("SUBMENU_END"));
             }
         }
     }

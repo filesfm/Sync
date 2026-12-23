@@ -541,6 +541,17 @@ bool SyncJournalDb::checkConnect()
         return sqlFail(QStringLiteral("Create table flags"), createQuery);
     }
 
+    createQuery.prepare("CREATE TABLE IF NOT EXISTS temporarypins ("
+                        "path TEXT PRIMARY KEY,"
+                        "fileId TEXT,"
+                        "createdAt INTEGER,"
+                        "expiresAt INTEGER,"
+                        "releasing INTEGER DEFAULT 0"
+                        ");");
+    if (!createQuery.exec()) {
+        return sqlFail(QStringLiteral("Create table temporarypins"), createQuery);
+    }
+
     // create the conflicts table.
     createQuery.prepare("CREATE TABLE IF NOT EXISTS conflicts("
                         "path TEXT PRIMARY KEY,"
@@ -3358,6 +3369,79 @@ SyncJournalDb::PinStateInterface::rawList()
 SyncJournalDb::PinStateInterface SyncJournalDb::internalPinStates()
 {
     return PinStateInterface{this};
+}
+
+bool SyncJournalDb::setTemporaryPin(const TemporaryPinRecord &record)
+{
+    QMutexLocker lock(&_mutex);
+    if (!checkConnect()) {
+        return false;
+    }
+
+    SqlQuery query(_db);
+    query.prepare("INSERT OR REPLACE INTO temporarypins(path, fileId, createdAt, expiresAt, releasing) VALUES(?1, ?2, ?3, ?4, ?5);");
+    query.bindValue(1, record.path);
+    query.bindValue(2, record.fileId);
+    query.bindValue(3, record.createdAt);
+    query.bindValue(4, record.expiresAt);
+    query.bindValue(5, record.releasing ? 1 : 0);
+    if (!query.exec()) {
+        qCWarning(lcDb) << "database error:" << query.error();
+        return false;
+    }
+    return true;
+}
+
+bool SyncJournalDb::deleteTemporaryPin(const QByteArray &path)
+{
+    QMutexLocker lock(&_mutex);
+    if (!checkConnect()) {
+        return false;
+    }
+
+    SqlQuery query(_db);
+    query.prepare("DELETE FROM temporarypins WHERE path == ?1;");
+    query.bindValue(1, path);
+    if (!query.exec()) {
+        qCWarning(lcDb) << "database error:" << query.error();
+        return false;
+    }
+    return true;
+}
+
+Optional<QVector<SyncJournalDb::TemporaryPinRecord>> SyncJournalDb::temporaryPins()
+{
+    QMutexLocker lock(&_mutex);
+    if (!checkConnect()) {
+        return {};
+    }
+
+    SqlQuery query(_db);
+    query.prepare("SELECT path, fileId, createdAt, expiresAt, releasing FROM temporarypins;");
+    if (!query.exec()) {
+        qCWarning(lcDb) << "database error:" << query.error();
+        return {};
+    }
+
+    QVector<TemporaryPinRecord> result;
+    Q_FOREVER {
+        auto next = query.next();
+        if (!next.ok) {
+            qCWarning(lcDb) << "database error:" << query.error();
+            return {};
+        }
+        if (!next.hasData) {
+            break;
+        }
+        TemporaryPinRecord record;
+        record.path = query.baValue(0);
+        record.fileId = query.baValue(1);
+        record.createdAt = query.int64Value(2);
+        record.expiresAt = query.int64Value(3);
+        record.releasing = query.intValue(4) != 0;
+        result.append(record);
+    }
+    return result;
 }
 
 void SyncJournalDb::commit(const QString &context, bool startTrans)

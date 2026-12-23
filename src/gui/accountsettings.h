@@ -36,6 +36,10 @@ class QNetworkReply;
 class QListWidgetItem;
 class QLabel;
 
+class QGroupBox;
+class QTreeWidget;
+class QPushButton;
+
 namespace OCC {
 
 namespace Ui {
@@ -97,6 +101,10 @@ protected slots:
     void slotShowSyncDirectionMenu(const QPoint &pos, OCC::Folder *folder);
     void slotSetCurrentFolderAvailability(OCC::PinState state);
     void slotSetSubFolderAvailability(OCC::Folder *folder, const QString &path, OCC::PinState state);
+    void setupTemporaryPinsUi();
+    void refreshTemporaryPins();
+    void slotExtendSelectedTemporaryPin();
+    void slotRemoveSelectedTemporaryPin();
     void slotFolderWizardAccepted();
     void slotFolderWizardRejected();
     void slotToggleSignInState();
@@ -147,6 +155,11 @@ private:
     [[nodiscard]] QString selectedFolderAlias() const;
 
     Ui::AccountSettings *_ui;
+    QGroupBox *_temporaryPinsGroup = nullptr;
+    QTreeWidget *_temporaryPinsList = nullptr;
+    QPushButton *_temporaryPinsExtend = nullptr;
+    QPushButton *_temporaryPinsRemove = nullptr;
+    QTimer _temporaryPinsRefresh;
 
     FolderStatusModel *_model;
     QUrl _OCUrl;

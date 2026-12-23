@@ -20,6 +20,7 @@
 #include "syncresult.h"
 #include "progressdispatcher.h"
 #include "common/syncjournaldb.h"
+#include "libsync/temporarypinmanager.h"
 #include "networkjobs.h"
 #include "syncoptions.h"
 
@@ -232,6 +233,7 @@ public:
     [[nodiscard]] SyncJournalDb *journalDb() const { return &_journal; }
     [[nodiscard]] SyncEngine &syncEngine() const { return *_engine; }
     [[nodiscard]] Vfs &vfs() const { return *_vfs; }
+    [[nodiscard]] TemporaryPinManager temporaryPins() const { return TemporaryPinManager(&_journal, _vfs.data()); }
 
     [[nodiscard]] RequestEtagJob *etagJob() const { return _requestEtagJob; }
     [[nodiscard]] std::chrono::milliseconds msecSinceLastSync() const { return std::chrono::milliseconds(_timeSinceLastSyncDone.elapsed()); }

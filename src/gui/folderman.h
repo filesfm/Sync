@@ -307,6 +307,7 @@ public slots:
     void removeE2eFiles(const OCC::AccountPtr &account) const;
 
 private slots:
+    void processTemporaryPins();
     void slotFolderSyncPaused(OCC::Folder *, bool paused);
     void slotFolderCanSyncChanged();
     void slotFolderSyncStarted();
@@ -416,6 +417,7 @@ private:
 
     /// Picks the next scheduled folder and starts the sync
     QTimer _startScheduledSyncTimer;
+    QTimer _temporaryPinTimer;
 
     bool _nextSyncShouldStartImmediately = false;
 
